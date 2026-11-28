@@ -1,3 +1,4 @@
+import asyncio
 import json
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -216,17 +217,24 @@ async def test_fixture_reset_waits_for_program_before_reestablishing_preview(
     obs.program = TEASER
     original_request = obs.request
     transition_polls = 0
+    transition_completed = asyncio.Event()
+
+    def finish_transition():
+        obs.preview = TEASER
+        transition_completed.set()
 
     async def request(name, params=None):
         nonlocal transition_polls
         if name == "GetRecordStatus":
             return {"outputActive": True}
+        if name == "GetCurrentSceneTransition":
+            return {"transitionDuration": 10}
+        if name == "SetCurrentProgramScene":
+            # OBS may first report an idle cursor before the scheduled Preview swap.
+            asyncio.get_running_loop().call_later(0.01, finish_transition)
+            return await original_request(name, params)
         if name == "GetCurrentSceneTransitionCursor":
             transition_polls += 1
-            if transition_polls == 1:
-                return {"transitionCursor": 0.5}
-            # OBS may move the previous Program scene to Preview as the take settles.
-            obs.preview = TEASER
             return {"transitionCursor": 1.0}
         return await original_request(name, params)
 
@@ -236,7 +244,8 @@ async def test_fixture_reset_waits_for_program_before_reestablishing_preview(
         BridgeConfig.from_env(ENV).obs, "pricing_rehearsal", reset_only=True
     )
 
-    assert transition_polls == 2
+    assert transition_completed.is_set()
+    assert transition_polls == 1
     assert state["program_scene_id"] == "host"
     assert state["preview_scene_id"] == "pricing_rehearsal"
     assert obs.writes == [
