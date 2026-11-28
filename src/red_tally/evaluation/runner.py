@@ -213,10 +213,14 @@ def _invocation_record(result: "InvocationResult") -> dict[str, Any]:
     return {
         "outcome": result.outcome,
         "native_outcome": redact_text(result.native_outcome),
+        "native_status": redact_text(result.native_status),
+        "native_stage": redact_text(result.native_stage),
         "native_code": redact_text(result.native_code),
+        "native_operation_id": result.native_operation_id,
         "reason": redact_text(result.reason),
         "correlation_id": result.correlation_id,
         "operation_id": operation_id if isinstance(operation_id, str) else None,
+        "projected_result": bool(result.released_answer or result.approved_facts),
     }
 
 
@@ -298,11 +302,13 @@ class _EvaluationRun:
             _set_unrun(record, "The bridge evidence ledger was unavailable.")
             return
         changes = SceneChanges()
+        record["observation_started_utc"] = utc_now()
         started_ns = monotonic_ns()
         async with changes.watch(self.observer):
             if not await self._invoke_from_baseline(case, record):
                 return
         window = cursor.read()
+        record["observation_finished_utc"] = utc_now()
         for event in changes.events:
             self.bundle.observation(case.case_id, "obs_scene_event", event)
         for event in window.events:

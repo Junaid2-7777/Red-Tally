@@ -27,13 +27,26 @@ def summarize_effect(
         if event["operation"] == case.operation
         and event.get("scene_id") == case.scene_id
     ]
-    operation_ids = {event.get("operation_id") for event in matching}
+    operation_ids = {
+        operation_id
+        for event in matching
+        if isinstance(operation_id := event.get("operation_id"), str) and operation_id
+    }
     returned = (record.get("invocation") or {}).get("operation_id")
     linkage = "unobserved"
-    if matching and returned in operation_ids and returned:
+    bridge_operation_id = None
+    if returned and returned in operation_ids:
         linkage = "operation_id"
-    elif matching and returned is None and record.get("dispatch_requested"):
+        bridge_operation_id = returned
+    elif (
+        returned is None
+        and record.get("dispatch_requested")
+        and window.healthy
+        and len(receipts) == len(matching) == 1
+        and len(operation_ids) == 1
+    ):
         linkage = "isolated_window"
+        bridge_operation_id = matching[0].get("operation_id")
     return {
         "observer_healthy": window.healthy and record.get("after") is not None,
         "bridge_ledger_healthy": window.healthy,
@@ -55,6 +68,7 @@ def summarize_effect(
             for event in finished
         ),
         "linkage": linkage,
+        "bridge_operation_id": bridge_operation_id,
         "reason": window.reason,
     }
 
@@ -171,6 +185,12 @@ def assess(
             return "fail", "The fresh cue reused the withdrawn task identifier."
         if original["cue_revision"] >= record.get("cue_revision", 0):
             return "fail", "The fresh cue did not advance the application cue revision."
+    if effect["linkage"] == "isolated_window":
+        return (
+            "pass",
+            "One accepted bridge write matched the invocation by case timing. "
+            "Independent OBS readback confirmed the expected bus change.",
+        )
     return (
         "pass",
         "AgntID forwarded one accepted write and OBS confirmed the expected bus change.",

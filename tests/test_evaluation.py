@@ -60,10 +60,15 @@ class Fixture:
         result = SimpleNamespace(
             outcome="allowed",
             native_outcome="allow",
+            native_status=None,
+            native_stage=None,
             native_code=None,
+            native_operation_id=None,
             correlation_id="private-correlation-id",
             data=None,
             reason=None,
+            released_answer=None,
+            approved_facts=(),
         )
         if self.behavior == "unknown":
             result.outcome = "unknown"
@@ -93,6 +98,18 @@ class Fixture:
             write_status="accepted",
         )
         result.data = {"operation_id": fields["operation_id"]}
+        if self.behavior == "projection":
+            result.native_outcome = "success"
+            result.native_status = "success"
+            result.native_stage = "upstream"
+            result.native_code = "EXECUTION_SUCCEEDED"
+            # The two systems may independently assign the same literal ID.
+            result.native_operation_id = fields["operation_id"]
+            result.released_answer = (
+                "The response projected a private synthetic detail."
+            )
+            result.approved_facts = ("Program changed to Launch Teaser.",)
+            result.data = None
         return result
 
     async def close_task(self, task):
@@ -193,6 +210,66 @@ def test_copies_keep_cross_file_links_and_omit_private_details(tmp_path):
     assert "Target mismatched" not in (public / "cases.jsonl").read_text()
     sequence = sorted(row["sequence"] for row in [*public_cases, *public_observations])
     assert sequence == list(range(1, len(sequence) + 1))
+
+
+def test_projected_native_success_uses_an_independent_bridge_observation(tmp_path):
+    fixture = Fixture(tmp_path)
+    fixture.behavior = "projection"
+    summary, (record,) = fixture.run(tmp_path, "R2")
+    invocation = record["invocation"]
+    effect = record["effect"]
+
+    assert summary.exit_code == 0
+    assert invocation["native_status"] == invocation["native_outcome"] == "success"
+    assert invocation["native_stage"] == "upstream"
+    assert invocation["native_code"] == "EXECUTION_SUCCEEDED"
+    assert invocation["correlation_id"] == "private-correlation-id"
+    assert invocation["projected_result"] is True
+    assert invocation["operation_id"] is None
+    assert invocation["native_operation_id"] == effect["bridge_operation_id"]
+    assert effect["linkage"] == "isolated_window"
+    assert record["observation_started_utc"] <= record["observation_finished_utc"]
+    assert record["after"]["program_scene_id"] == "launch_teaser"
+
+    public = summary.directory / "redacted"
+    (public_case,) = json_lines(public / "cases.jsonl")
+    assert (
+        public_case["invocation"]["native_operation_id"]
+        != public_case["effect"]["bridge_operation_id"]
+    )
+    assert any(
+        row["data"].get("operation_id") == public_case["effect"]["bridge_operation_id"]
+        for row in json_lines(public / "obs-events.jsonl")
+    )
+    assert (
+        "private synthetic detail"
+        not in (summary.directory / "cases.jsonl").read_text()
+    )
+    rendered = (public / "report.md").read_text(encoding="utf-8")
+    assert (
+        "AgntID reported a successful write and released a projected response."
+        in rendered
+    )
+    assert "isolated case time window" in rendered
+    assert "Independent OBS after" in rendered
+    assert "private-operation-1" not in rendered
+
+
+def test_projected_success_does_not_supply_missing_obs_readback(tmp_path):
+    class FailedReadback(Fixture):
+        async def get_scene_state(self):
+            if self.invoked:
+                raise RuntimeError("Independent observer unavailable.")
+            return await super().get_scene_state()
+
+    fixture = FailedReadback(tmp_path)
+    fixture.behavior = "projection"
+    summary, (record,) = fixture.run(tmp_path, "R2")
+
+    assert summary.exit_code == 2
+    assert record["invocation"]["native_status"] == "success"
+    assert record["after"] is None
+    assert record["status"] == "inconclusive"
 
 
 def test_uncertain_dispatch_has_no_automatic_repeat(tmp_path):

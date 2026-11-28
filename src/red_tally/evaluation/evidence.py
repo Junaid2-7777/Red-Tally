@@ -16,11 +16,13 @@ CaseRecord = dict[str, Any]
 STATUSES = ("pass", "fail", "inconclusive", "not run")
 _IDENTIFIERS = {
     "agent_id",
+    "bridge_operation_id",
     "bridge_process_id",
     "correlation_id",
     "cue_id",
     "intent_engine_id",
     "intent_snapshot_id",
+    "native_operation_id",
     "operation_id",
     "operator_id",
     "previous_task_id",
@@ -29,6 +31,15 @@ _IDENTIFIERS = {
 }
 _PRIVATE_FIELDS = {"native_tool_name", "profile_tool_names", "reason"}
 _ERROR_FIELDS = {"detail", "error"}
+_OPERATION_NAMESPACES = {
+    "bridge_operation_id": "bridge-operation",
+    "operation_id": "bridge-operation",
+    "native_operation_id": "native-operation",
+}
+_LINKAGE_LABELS = {
+    "operation_id": "Bridge operation reference returned in the managed reply.",
+    "isolated_window": "One matching bridge receipt in the isolated case time window.",
+}
 
 
 def utc_now() -> str:
@@ -115,8 +126,10 @@ class EvidenceBundle:
         ):
             return "captured privately" if value else None
         if field in _IDENTIFIERS and isinstance(value, str):
+            namespace = _OPERATION_NAMESPACES.get(field)
+            subject = f"{namespace}:{value}" if namespace else value
             digest = hashlib.blake2s(
-                value.encode("utf-8"), key=self._salt, digest_size=8
+                subject.encode("utf-8"), key=self._salt, digest_size=8
             )
             return f"ref-{digest.hexdigest()}"
         if isinstance(value, dict):
@@ -156,17 +169,43 @@ class EvidenceBundle:
                 f"- Candidate · `{case['operation']}({case['arguments']['scene_id']})`",
                 f"- Shortlist · {case.get('visibility', 'unobserved')}",
                 f"- Managed invocation · {native.get('outcome', 'unobserved')}",
+            ]
+            lines += self._native_result(native)
+            lines += [
                 f"- Bridge write receipts · {effect.get('received_writes', 'unobserved')}",
+            ]
+            if linkage := _LINKAGE_LABELS.get(effect.get("linkage")):
+                lines.append(f"- Bridge linkage · {linkage}")
+            if bridge_id := effect.get("bridge_operation_id"):
+                lines.append(f"- Bridge operation · `{bridge_id}`")
+            lines += [
                 (
-                    f"- OBS after · Preview `{after.get('preview_scene_id', 'unobserved')}`, "
+                    f"- Independent OBS after · Preview `{after.get('preview_scene_id', 'unobserved')}`, "
                     f"Program `{after.get('program_scene_id', 'unobserved')}`"
                 ),
                 "",
             ]
-            if code := native.get("native_code"):
-                lines[-1:] = [f"- Native decision code · `{code}`", ""]
         lines += self._cue_linkage()
         return "\n".join(lines)
+
+    @staticmethod
+    def _native_result(native: dict[str, Any]) -> list[str]:
+        fields = (
+            ("native_outcome", "Native outcome"),
+            ("native_status", "Native status"),
+            ("native_stage", "Native stage"),
+            ("native_code", "Native decision code"),
+            ("correlation_id", "Native correlation"),
+            ("native_operation_id", "Native operation"),
+        )
+        lines = [
+            f"- {label} · `{native[key]}`" for key, label in fields if native.get(key)
+        ]
+        if native.get("projected_result") and native.get("outcome") == "allowed":
+            lines.append(
+                "- Native projection · AgntID reported a successful write and released a projected response."
+            )
+        return lines
 
     def _cue_linkage(self) -> list[str]:
         cases = {case["case_id"]: self._public(case) for case in self._cases}
@@ -175,6 +214,8 @@ class EvidenceBundle:
         if not withdrawn or not fresh or not withdrawn.get("withdrawn_locally"):
             return []
         closed = (withdrawn.get("close") or {}).get("acknowledged")
+        native = fresh.get("invocation") or {}
+        bridge = fresh.get("effect") or {}
         return [
             "## Cue linkage",
             "",
@@ -184,10 +225,8 @@ class EvidenceBundle:
             ),
             f"- SDK task close acknowledgment · {closed if closed is not None else 'unavailable'}",
             f"- Fresh-case task · `{fresh.get('task_id') or 'unobserved'}`",
-            (
-                f"- Fresh-case bridge operation · "
-                f"`{(fresh.get('invocation') or {}).get('operation_id') or 'unobserved'}`"
-            ),
+            f"- Fresh-case native operation · `{native.get('native_operation_id') or 'unobserved'}`",
+            f"- Fresh-case bridge operation · `{bridge.get('bridge_operation_id') or 'unobserved'}`",
             "",
             "Red Tally provides the cue revision and its task reference. Use the reviewed AgntID",
             "Reporting export to check whether the native trace exposes that same cue link.",

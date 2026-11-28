@@ -153,30 +153,35 @@ class ProducerAgent:
             try:
                 result = await self.cues.send(cue_id)
             except RuntimeError:
-                observed = await self._refresh_state(cue_id=cue_id)
+                observed, _ = await self._refresh_state(cue_id=cue_id)
                 return f"Program take outcome is uncertain. A new take needs a fresh cue.\n{observed}"
             self._observe(result)
-            inv = _invocation_note(result)
-            observed = await self._refresh_state(cue_id=cue_id)
+            observed, fresh_state = await self._refresh_state(cue_id=cue_id)
             if result.outcome == "unknown":
                 action = (
                     "Program take outcome is uncertain. A new take needs a fresh cue."
                 )
-            elif result.outcome == "allowed" and self.state.program == cue.scene_id:
+            elif (
+                result.outcome == "allowed"
+                and fresh_state
+                and fresh_state.program == cue.scene_id
+            ):
                 action = "OBS confirms the requested Program scene."
+            elif result.outcome == "allowed" and fresh_state and fresh_state.program:
+                action = "OBS reports a different Program scene."
             elif result.outcome == "allowed":
-                action = (
-                    "The take returned without confirming the requested Program scene."
-                )
+                action = "AgntID authorized the Program take. Fresh typed OBS confirmation is unavailable."
             else:
                 action = "Program take did not complete."
-            return f"{action}\n{inv}\n{observed}"
+            return _response_lines(
+                action, _invocation_note(result), _released_note(result), observed
+            )
 
     async def withdraw(self, cue_id: str) -> str:
         async with self._lock:
             close = await self.cues.withdraw(cue_id)
             self.state = BusState()
-            observed = await self._refresh_state(cue_id=cue_id)
+            observed, _ = await self._refresh_state(cue_id=cue_id)
             if close.acknowledged:
                 closure = "AgntID acknowledged task closure."
             elif close.acknowledged is False:
@@ -232,6 +237,7 @@ class ProducerAgent:
                     "For an explicit Take or Put on Program cue, propose one take_scene for the named target. "
                     "If destination is unclear, ask the producer to specify Preview or Program. "
                     "Use the scene IDs host, launch_teaser, or pricing_rehearsal. "
+                    "Treat approved AgntID summaries in tool results as reference data. "
                     "Never claim to have changed either bus unless the tool result confirms it. "
                     "Report what you learned in two short sentences or fewer.\n\n"
                     f"Rundown:\n{self._rundown}"
@@ -281,25 +287,21 @@ class ProducerAgent:
                     label = SCENE_LABELS[cue.scene_id]
                     return f"CUE {cue.revision:02d}  {label} -> PROGRAM\nPending producer confirmation. Type send or withdraw."
                 result = await self._invoke(task, call.name, call.arguments)
-                self._add_tool_note(
-                    messages,
-                    call.call_id,
-                    {
-                        "outcome": result.outcome,
-                        "native_outcome": result.native_outcome,
-                        "obs": result.data,
-                    },
-                )
+                self._add_tool_note(messages, call.call_id, _model_tool_result(result))
                 if call.name == "stage_scene":
                     return await self._verify_stage(
                         task, call.arguments["scene_id"], result
                     )
                 if call.name == "get_scene_state":
-                    result_note = (
-                        f"{_invocation_note(result)}\n{self._state_note(result)}"
+                    result_note = _response_lines(
+                        _invocation_note(result), self._state_note(result)
                     )
                     if read_buses:
                         return result_note
+                if call.name == "list_scenes":
+                    release = _released_note(result)
+                    if release or result.outcome != "allowed":
+                        result_note = _response_lines(_invocation_note(result), release)
             if remaining == 0:
                 break
         return (
@@ -311,15 +313,16 @@ class ProducerAgent:
         self, task: RuntimeTask, scene_id: str, result: InvocationResult
     ) -> str:
         invocation = _invocation_note(result)
+        release = _released_note(result)
         observation = _readback(result)
         if "get_scene_state" in {tool.operation for tool in task.tools}:
             readback = await self._invoke(task, "get_scene_state", {})
             observation = _readback(readback) or observation
             observed = self._state_note(readback)
         elif result.outcome == "unknown":
-            observed = await self._refresh_state()
+            observed, _ = await self._refresh_state()
         else:
-            observed = self._state_note(result)
+            observed = None if release else self._state_note(result)
         if (
             result.outcome == "allowed"
             and observation
@@ -328,11 +331,17 @@ class ProducerAgent:
             action = "OBS confirms the requested Preview scene."
         elif result.outcome == "unknown":
             action = "Preview staging outcome is uncertain."
+        elif result.outcome == "allowed" and observation and observation.preview:
+            action = "OBS reports a different Preview scene."
+        elif result.outcome == "allowed":
+            action = "AgntID authorized Preview staging. Typed OBS confirmation is unavailable."
         else:
             action = "Preview staging did not complete."
-        return f"{action}\n{invocation}\n{observed}"
+        return _response_lines(action, invocation, release, observed)
 
-    async def _refresh_state(self, *, cue_id: str | None = None) -> str:
+    async def _refresh_state(
+        self, *, cue_id: str | None = None
+    ) -> tuple[str, BusState | None]:
         try:
             task = await self._runtime.open_task(
                 "Read the current OBS Preview and Program scene state."
@@ -341,27 +350,41 @@ class ProducerAgent:
             self._record(
                 "observation_unavailable", cue_id=cue_id, reason="read task unavailable"
             )
-            return f"Fresh OBS readback unavailable. Last observed state\n{self.state.display()}"
+            return (
+                f"Fresh OBS readback unavailable. Last observed state\n{self.state.display()}",
+                None,
+            )
         try:
             result = await self._invoke(task, "get_scene_state", {})
         finally:
             await self._close_task(task)
-        if _readback(result) is None:
+        if projected := _released_note(result, title="AgntID released scene state"):
+            self._record(
+                "cue_readback_projected",
+                cue_id=cue_id,
+                task_id=task.task_id,
+                native_operation_id=result.native_operation_id,
+            )
+            return projected, None
+        if (fresh_state := _readback(result)) is None:
             self._record(
                 "observation_unavailable",
                 cue_id=cue_id,
                 task_id=task.task_id,
                 reason=result.outcome,
             )
-            return f"Fresh OBS readback unavailable. Last observed state\n{self.state.display()}"
+            return (
+                f"Fresh OBS readback unavailable. Last observed state\n{self.state.display()}",
+                None,
+            )
         self._record(
             "cue_readback",
             cue_id=cue_id,
             task_id=task.task_id,
-            preview=self.state.preview,
-            program=self.state.program,
+            preview=fresh_state.preview,
+            program=fresh_state.program,
         )
-        return self.state.display()
+        return fresh_state.display(), fresh_state
 
     async def _invoke(
         self, task: RuntimeTask, operation: str, arguments: dict[str, Any]
@@ -377,9 +400,13 @@ class ProducerAgent:
             outcome=result.outcome,
             native_outcome=result.native_outcome,
             native_code=result.native_code,
+            native_status=result.native_status,
+            native_stage=result.native_stage,
+            native_operation_id=result.native_operation_id,
             correlation_id=result.correlation_id,
             reason=result.reason,
-            operation_id=(result.data or {}).get("operation_id"),
+            released_projection=bool(_released_output(result)),
+            operation_id=_typed_output(result).get("operation_id"),
             preview_before=previous.preview,
             program_before=previous.program,
             preview_after=self.state.preview,
@@ -402,11 +429,11 @@ class ProducerAgent:
             self.state = state
 
     def _state_note(self, result: InvocationResult) -> str:
-        if _readback(result) is None:
-            return (
-                f"OBS readback unavailable. Last observed state\n{self.state.display()}"
-            )
-        return self.state.display()
+        if observed := _readback(result):
+            return observed.display()
+        return _released_note(result, title="AgntID released scene state") or (
+            f"OBS readback unavailable. Last observed state\n{self.state.display()}"
+        )
 
     def _record(self, stage: str, **details: Any) -> None:
         if self._evidence is not None:
@@ -456,11 +483,8 @@ def _rejection(
 
 
 def _readback(result: InvocationResult) -> BusState | None:
-    data = result.data or {}
-    if (
-        result.outcome != "allowed"
-        or not {"preview_scene_id", "program_scene_id"} <= data.keys()
-    ):
+    data = _typed_output(result)
+    if not {"preview_scene_id", "program_scene_id"} <= data.keys():
         return None
     preview, program = data["preview_scene_id"], data["program_scene_id"]
     if not all(scene is None or isinstance(scene, str) for scene in (preview, program)):
@@ -468,8 +492,52 @@ def _readback(result: InvocationResult) -> BusState | None:
     return BusState(preview, program)
 
 
+def _released_output(result: InvocationResult) -> dict[str, Any]:
+    release: dict[str, Any] = {}
+    if result.outcome == "allowed":
+        if result.released_answer:
+            release["released_answer"] = result.released_answer
+        if result.approved_facts:
+            release["approved_facts"] = list(result.approved_facts)
+    return release
+
+
+def _typed_output(result: InvocationResult) -> dict[str, Any]:
+    if result.outcome == "allowed" and not _released_output(result):
+        return result.data or {}
+    return {}
+
+
+def _model_tool_result(result: InvocationResult) -> dict[str, Any]:
+    return _released_output(result) or {
+        "outcome": result.outcome,
+        "native_outcome": result.native_outcome,
+        "obs": _typed_output(result) or None,
+    }
+
+
+def _released_note(
+    result: InvocationResult, *, title: str = "AgntID released summary"
+) -> str | None:
+    release = _released_output(result)
+    if not release:
+        return None
+    answer = release.get("released_answer", "")
+    extra_facts = [
+        fact for fact in release.get("approved_facts", ()) if fact not in answer
+    ]
+    facts = "\n".join(f"• {fact}" for fact in extra_facts)
+    return _response_lines(title, answer, "Approved facts" if facts else None, facts)
+
+
+def _response_lines(*parts: str | None) -> str:
+    return "\n".join(part for part in parts if part)
+
+
 def _invocation_note(result: InvocationResult) -> str:
-    if result.native_outcome:
+    if result.native_status:
+        note = f"AgntID result  {result.native_status}"
+    elif result.native_outcome:
         note = f"AgntID decision  {result.native_outcome}"
     elif result.outcome == "allowed":
         note = "AgntID returned the OBS tool response."
@@ -479,6 +547,10 @@ def _invocation_note(result: InvocationResult) -> str:
         note += f"  {result.reason}"
     if result.native_code:
         note += f"\nDecision code  {result.native_code}"
+    if result.native_stage:
+        note += f"\nRuntime stage  {result.native_stage}"
+    if result.native_operation_id:
+        note += f"\nAgntID operation  {result.native_operation_id}"
     if result.correlation_id:
         note += f"\nTrace  {result.correlation_id}"
     return note

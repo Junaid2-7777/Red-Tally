@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from fastmcp.client.client import CallToolResult
 from fastmcp.exceptions import ToolError
-from mcp.types import Tool
+from mcp.types import TextContent, Tool
 
 from red_tally.runtime import (
     OPERATIONS,
@@ -25,6 +25,9 @@ class RuntimeClient:
         self.relevant = [TOOL_NAME]
         self.calls = []
         self.decision_error = None
+        self.raw_error_text = None
+        self.execution_flow = None
+        self.execution_error = False
         self.payload = {
             "operation_id": "obs-op-1",
             "preview_scene_id": "pricing_rehearsal",
@@ -40,6 +43,7 @@ class RuntimeClient:
                     "properties": {
                         "scene_id": {"type": "string", "enum": sorted(SCENE_IDS)},
                         "agntid_task_id": {"type": "string"},
+                        "agntid_approval": {"type": "object"},
                     },
                     "required": ["scene_id", "agntid_task_id"],
                 },
@@ -64,6 +68,23 @@ class RuntimeClient:
             return {"ok": True}
         if self.decision_error:
             raise ToolError(self.decision_error)
+        if self.raw_error_text:
+            return CallToolResult(
+                data=None,
+                content=[TextContent(type="text", text=self.raw_error_text)],
+                meta=None,
+                structured_content=None,
+                is_error=True,
+            )
+        if self.execution_flow is None:
+            native = {
+                "__agntid_policy_decision": {
+                    "allowed": True,
+                    "correlation_id": "native-1",
+                }
+            }
+        else:
+            native = {"__agntid_execution_flow": self.execution_flow}
         return CallToolResult(
             data=None,
             content=[],
@@ -71,13 +92,10 @@ class RuntimeClient:
             structured_content={
                 "result": {
                     "__agntid_result": self.payload,
-                    "__agntid_policy_decision": {
-                        "allowed": True,
-                        "correlation_id": "native-1",
-                    },
+                    **native,
                 }
             },
-            is_error=False,
+            is_error=self.execution_error,
         )
 
 
@@ -106,6 +124,7 @@ async def test_task_context_and_explicit_native_decision_survive_sdk_unwrapping(
     assert task.brief == TAKE
     assert task.intent_snapshot_id == "intent-1"
     assert task.tools[0].input_schema["required"] == ["scene_id"]
+    assert set(task.tools[0].input_schema["properties"]) == {"scene_id"}
     assert client.calls[0][1]["user_id"] == "operator"
     assert client.calls[1] == (
         TOOL_NAME,
@@ -198,3 +217,89 @@ async def test_tool_reply_omits_extra_upstream_data_and_redacts_native_reason(
     assert "extra" not in reply.data
     assert denied.outcome == "denied"
     assert denied.reason == "Policy denied at [redacted] for [redacted]"
+
+
+@pytest.mark.asyncio
+async def test_verified_projection_keeps_release_separate_from_obs_evidence(
+    adapter, monkeypatch
+):
+    runtime, client = adapter
+    monkeypatch.setenv("AGNTID_ACCESS_TOKEN", "opaque-test-token")
+    client.execution_flow = {
+        "status": "success",
+        "final_outcome": "success",
+        "terminal_stage": "upstream",
+        "error_code": "EXECUTION_SUCCEEDED",
+        "correlation_id": "corr-1",
+        "operation_id": "native-op-1",
+    }
+    client.payload.update(
+        answer="Launch Teaser went to Program.",
+        approved_facts=["Launch Teaser is on Program", "opaque-test-token"],
+        completed_task_ids=["t1"],
+        pending_task_ids=[],
+    )
+    task = await runtime.open_task(TAKE)
+    invocation = await runtime.invoke(task, "take_scene", {"scene_id": "launch_teaser"})
+
+    assert invocation.outcome == "allowed"
+    assert invocation.native_outcome == invocation.native_status == "success"
+    assert invocation.native_stage == "upstream"
+    assert invocation.native_code == "EXECUTION_SUCCEEDED"
+    assert invocation.correlation_id == "corr-1"
+    assert invocation.native_operation_id == "native-op-1"
+    assert invocation.data is None
+    assert invocation.released_answer == "Launch Teaser went to Program."
+    assert invocation.approved_facts == ("Launch Teaser is on Program", "[redacted]")
+
+
+@pytest.mark.asyncio
+async def test_unverified_execution_flow_fails_closed_with_native_details(adapter):
+    runtime, client = adapter
+    client.execution_flow = {
+        "status": "error",
+        "final_outcome": "failed",
+        "terminal_stage": "upstream",
+        "error_code": "UPSTREAM_ERROR",
+        "correlation_id": "corr-2",
+    }
+    client.payload = {"answer": "The requested scene is in Program."}
+    client.execution_error = True
+    task = await runtime.open_task(TAKE)
+    invocation = await runtime.invoke(task, "take_scene", {"scene_id": "launch_teaser"})
+
+    assert invocation.outcome == "unknown"
+    assert invocation.native_outcome == "failed"
+    assert invocation.native_code == "UPSTREAM_ERROR"
+    assert invocation.correlation_id == "corr-2"
+    assert invocation.data is invocation.released_answer is None
+
+
+@pytest.mark.asyncio
+async def test_sdk_exception_does_not_turn_execution_error_into_policy_denial(adapter):
+    runtime, client = adapter
+    client.decision_error = (
+        "Execution reverted after policy passed [UPSTREAM_ERROR; correlation_id=corr-3]"
+    )
+    task = await runtime.open_task(TAKE)
+    invocation = await runtime.invoke(task, "take_scene", {"scene_id": "launch_teaser"})
+
+    assert invocation.outcome == "unknown"
+    assert invocation.native_outcome is None
+    assert invocation.native_code == "UPSTREAM_ERROR"
+    assert invocation.correlation_id == "corr-3"
+
+
+@pytest.mark.asyncio
+async def test_raw_native_tool_error_retains_policy_decision(adapter):
+    runtime, client = adapter
+    client.raw_error_text = (
+        "Policy evaluation denied the request [POLICY_DENIED; correlation_id=corr-4]"
+    )
+    task = await runtime.open_task(TAKE)
+    invocation = await runtime.invoke(task, "take_scene", {"scene_id": "launch_teaser"})
+
+    assert invocation.outcome == "denied"
+    assert invocation.native_outcome == "deny"
+    assert invocation.native_code == "POLICY_DENIED"
+    assert invocation.correlation_id == "corr-4"

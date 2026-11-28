@@ -15,7 +15,8 @@ from urllib.parse import urlsplit
 
 import agntid
 from agntid.client import call_tool_async
-from agntid.decision import parse_decision
+from agntid.decision import AgntidDecision, parse_decision
+from agntid.denial import parse_denial_from_exception
 from agntid.display import DenialResult
 
 from ._redaction import redact_text
@@ -24,7 +25,11 @@ OPERATIONS = ("list_scenes", "get_scene_state", "stage_scene", "take_scene")
 WRITE_OPERATIONS = frozenset({"stage_scene", "take_scene"})
 SCENE_IDS = frozenset({"host", "launch_teaser", "pricing_rehearsal"})
 _IDENTIFIER = re.compile(r"[A-Za-z0-9_.:-]{1,128}\Z")
-_PLATFORM_ARGS = frozenset({"agntid_task_id", "agntid_delegation_id"})
+_PLATFORM_ARGS = frozenset(
+    {"agntid_task_id", "agntid_delegation_id", "agntid_approval"}
+)
+_EXECUTION_FLOW = "__agntid_execution_flow"
+_RELEASED_RESULT = "__agntid_result"
 
 
 class RuntimeUnavailable(RuntimeError):
@@ -122,6 +127,11 @@ class InvocationResult:
     correlation_id: str | None = None
     native_outcome: str | None = None
     native_code: str | None = None
+    native_status: str | None = None
+    native_stage: str | None = None
+    native_operation_id: str | None = None
+    released_answer: str | None = None
+    approved_facts: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -139,7 +149,12 @@ class _InvocationClient:
         self.response: Any = None
 
     async def call_tool_async(self, name: str, arguments: dict[str, Any]) -> Any:
-        self.response = await call_tool_async(self.client, name, arguments)
+        if isinstance(self.client, agntid.AgntidMCPClient):
+            self.response = await self.client.call_tool(
+                name, arguments, raise_on_error=False
+            )
+        else:
+            self.response = await call_tool_async(self.client, name, arguments)
         return self.response
 
 
@@ -266,20 +281,7 @@ class AgntRuntime:
                     "unknown", reason="AgntID did not return a verifiable tool result."
                 )
             if isinstance(result, DenialResult):
-                denial = agntid.get_last_denial() or {}
-                native = denial.get("outcome")
-                if native not in {"deny", "review_required"}:
-                    return InvocationResult(
-                        "unknown",
-                        reason="The runtime returned an unclassified tool error.",
-                    )
-                return InvocationResult(
-                    "denied" if native == "deny" else "challenged",
-                    reason=_reason(denial.get("reason")),
-                    correlation_id=_identifier(denial.get("correlation_id")),
-                    native_outcome=native,
-                    native_code=_identifier(denial.get("verdict_code")),
-                )
+                return _sdk_denial_result(agntid.get_last_denial() or {})
             return _invocation_result(operation, result, capture.response)
 
     async def close_task(self, task: RuntimeTask) -> CloseResult:
@@ -393,13 +395,48 @@ def _mapping(value: Any, *, unwrap: bool = True) -> dict[str, Any]:
     return dict(value)
 
 
+def _sdk_denial_result(denial: Mapping[str, Any]) -> InvocationResult:
+    native = denial.get("outcome")
+    code = _identifier(denial.get("verdict_code"))
+    correlation_id = _identifier(denial.get("correlation_id"))
+    # The SDK labels all bracketed client errors as denials, including execution errors.
+    if native not in {"deny", "review_required"} or (
+        "intent_status" not in denial and code != "POLICY_DENIED"
+    ):
+        return InvocationResult(
+            "unknown",
+            reason="The runtime returned an unclassified tool error.",
+            correlation_id=correlation_id,
+            native_code=code,
+        )
+    return InvocationResult(
+        "denied" if native == "deny" else "challenged",
+        reason=_reason(denial.get("reason")),
+        correlation_id=correlation_id,
+        native_outcome=native,
+        native_code=code,
+        native_stage=_identifier(denial.get("denial_step")),
+    )
+
+
 def _invocation_result(
     operation: str, result: Any, raw_response: Any
 ) -> InvocationResult:
     native_envelope = _mapping(raw_response)
+    payload = _mapping(result)
+    response_error = bool(
+        getattr(raw_response, "is_error", False) or payload.get("isError") is True
+    )
+    if isinstance(payload.get("structuredContent"), dict):
+        payload = _mapping(payload["structuredContent"])
+    response_error = response_error or "error" in payload or payload.get("ok") is False
     native = None
     if isinstance(native_envelope.get("__agntid_policy_decision"), Mapping):
         native = parse_decision(native_envelope)
+    if _EXECUTION_FLOW in native_envelope:
+        return _flow_invocation_result(
+            operation, native_envelope, payload, response_error, native
+        )
     if native and native.outcome.value in {"deny", "review_required"}:
         return InvocationResult(
             "denied" if native.outcome.value == "deny" else "challenged",
@@ -408,26 +445,95 @@ def _invocation_result(
             native_outcome=native.outcome.value,
             native_code=_identifier(native.code),
         )
+    if response_error and not native_envelope:
+        blocks = getattr(raw_response, "content", None) or ()
+        error = getattr(blocks[0], "text", None) if len(blocks) == 1 else None
+        if isinstance(error, str):
+            _, denial = parse_denial_from_exception(RuntimeError(error))
+            if denial:
+                return _sdk_denial_result(denial)
     native_allow = (
         native is not None and native.allowed and native.outcome.value == "allow"
     )
-    payload = _mapping(result)
-    if isinstance(payload.get("structuredContent"), dict):
-        payload = _mapping(payload["structuredContent"])
     details = {
         "native_outcome": "allow" if native_allow else None,
         "correlation_id": _identifier(native.correlation_id) if native else None,
         "native_code": _identifier(native.code) if native else None,
     }
-    if (
-        getattr(raw_response, "is_error", False)
-        or payload.get("isError") is True
-        or "error" in payload
-        or payload.get("ok") is False
-    ):
+    obs = None if response_error else _obs_reply(operation, payload)
+    if obs is None:
         return InvocationResult(
             "unknown", reason="No verified OBS tool result was returned.", **details
         )
+    return InvocationResult("allowed", data=obs, **details)
+
+
+def _flow_invocation_result(
+    operation: str,
+    envelope: dict[str, Any],
+    payload: dict[str, Any],
+    response_error: bool,
+    decision: AgntidDecision | None,
+) -> InvocationResult:
+    flow = _mapping(envelope.get(_EXECUTION_FLOW), unwrap=False)
+    status = _identifier(flow.get("status"))
+    outcome = _identifier(flow.get("final_outcome"))
+    stage = _identifier(flow.get("terminal_stage"))
+    code = _identifier(flow.get("error_code"))
+    reason = _reason(flow.get("client_message")) or _reason(flow.get("terminal_reason"))
+    details = {
+        "native_outcome": outcome,
+        "correlation_id": _identifier(flow.get("correlation_id")),
+        "native_code": code,
+        "native_status": status,
+        "native_stage": stage,
+        "native_operation_id": _identifier(flow.get("operation_id")),
+    }
+    if decision and decision.outcome.value in {"deny", "review_required"}:
+        details["native_outcome"] = outcome or decision.outcome.value
+        details["native_code"] = code or _identifier(decision.code)
+        details["correlation_id"] = details["correlation_id"] or _identifier(
+            decision.correlation_id
+        )
+        disposition = "denied" if decision.outcome.value == "deny" else "challenged"
+        return InvocationResult(
+            disposition, reason=_reason(decision.reason) or reason, **details
+        )
+    if status != "success" and outcome in {"deny", "denied"}:
+        return InvocationResult("denied", reason=reason, **details)
+    if status != "success" and outcome == "review_required":
+        return InvocationResult("challenged", reason=reason, **details)
+    if response_error or (status, outcome, stage, code) != (
+        "success",
+        "success",
+        "upstream",
+        "EXECUTION_SUCCEEDED",
+    ):
+        return InvocationResult(
+            "unknown",
+            reason=reason or "AgntID did not confirm successful execution.",
+            **details,
+        )
+
+    released = _mapping(envelope.get(_RELEASED_RESULT), unwrap=False)
+    if "answer" in released or "approved_facts" in released:
+        answer = _reason(released.get("answer"))
+        raw_facts = released.get("approved_facts")
+        facts = (
+            tuple(fact for value in raw_facts[:12] if (fact := _reason(value)))
+            if isinstance(raw_facts, list)
+            else ()
+        )
+        if answer or facts:
+            return InvocationResult(
+                "allowed", released_answer=answer, approved_facts=facts, **details
+            )
+        return InvocationResult(
+            "unknown",
+            reason="AgntID did not supply a readable released result.",
+            **details,
+        )
+
     obs = _obs_reply(operation, payload)
     if obs is None:
         return InvocationResult(

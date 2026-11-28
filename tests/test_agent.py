@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from collections import deque
 from dataclasses import dataclass
 from typing import Any
@@ -10,6 +11,7 @@ import pytest
 
 from red_tally.agent import CueError, CueQueue, LocalModel, ProducerAgent
 from red_tally.agent.model import ModelError, ModelReply, ToolCall
+from red_tally.runtime import InvocationResult as Result
 
 TAKE = "Take Launch Teaser to Program now."
 STANDBY = "Stand by for Launch Teaser."
@@ -37,16 +39,6 @@ class Task:
 
 
 @dataclass(frozen=True)
-class Result:
-    outcome: str
-    data: dict[str, Any] | None = None
-    native_outcome: str | None = None
-    reason: str | None = None
-    correlation_id: str | None = None
-    native_code: str | None = None
-
-
-@dataclass(frozen=True)
 class Close:
     requested: bool = True
     acknowledged: bool | None = True
@@ -63,6 +55,7 @@ class FakeRuntime:
         self.preview = "host"
         self.program = "host"
         self.drop_take_reply = False
+        self.results: dict[str, Result] = {}
         self.operations = (
             "get_scene_state",
             "list_scenes",
@@ -87,6 +80,8 @@ class FakeRuntime:
         self, task: Task, operation: str, arguments: dict[str, Any]
     ) -> Result:
         self.calls.append((task, operation, arguments))
+        if operation in self.results:
+            return self.results[operation]
         if operation == "stage_scene":
             self.preview = arguments["scene_id"]
         if operation == "take_scene":
@@ -107,9 +102,11 @@ class ScriptedModel:
     def __init__(self, *turns: ModelReply) -> None:
         self._turns = deque(turns)
         self.offered: list[set[str]] = []
+        self.messages: list[list[dict[str, Any]]] = []
 
     async def reply(self, messages, tools) -> ModelReply:
         self.offered.append({tool["function"]["name"] for tool in tools})
+        self.messages.append(list(messages))
         return self._turns.popleft()
 
 
@@ -312,3 +309,105 @@ async def test_ambiguous_scene_and_unverified_state_claim_leave_buses_unchanged(
     assert runtime.tasks[0].brief == brief
     assert runtime.closed == runtime.tasks
     assert runtime.calls == []
+
+
+@pytest.mark.asyncio
+async def test_projected_inventory_only_releases_approved_fields_to_the_model_and_ui() -> (
+    None
+):
+    runtime = FakeRuntime()
+    runtime.results["list_scenes"] = Result(
+        "allowed",
+        data={"private_upstream_content": "unreleased material"},
+        native_status="success",
+        native_stage="result_release",
+        native_operation_id="agnt-inventory",
+        released_answer="Host and Launch Teaser are available.",
+        approved_facts=("Pricing Rehearsal is crew-only.",),
+    )
+    model = ScriptedModel(
+        ModelReply("", (ToolCall("list-1", "list_scenes", {}),)),
+        ModelReply("This generated summary should not replace the approved release."),
+    )
+    agent = ProducerAgent(runtime, model, "Test rundown")
+
+    response = await agent.submit("List the launch scenes.")
+
+    assert "AgntID released summary" in response
+    assert "Host and Launch Teaser are available." in response
+    assert "Pricing Rehearsal is crew-only." in response
+    assert "AgntID operation  agnt-inventory" in response
+    assert "unreleased material" not in response
+    assert "generated summary" not in response
+    assert json.loads(model.messages[1][-1]["content"]) == {
+        "released_answer": "Host and Launch Teaser are available.",
+        "approved_facts": ["Pricing Rehearsal is crew-only."],
+    }
+
+
+@pytest.mark.asyncio
+async def test_projected_preview_write_and_read_are_visible_without_typed_confirmation() -> (
+    None
+):
+    runtime = FakeRuntime()
+    runtime.results["stage_scene"] = Result(
+        "allowed", released_answer="Pricing Rehearsal was staged for the crew."
+    )
+    runtime.results["get_scene_state"] = Result(
+        "allowed",
+        approved_facts=("Preview shows Pricing Rehearsal.", "Program shows Host."),
+    )
+    agent = ProducerAgent(
+        runtime, ScriptedModel(proposal("stage_scene", "pricing_rehearsal")), "Rundown"
+    )
+
+    response = await agent.submit("Stage Pricing Rehearsal in Preview.")
+
+    assert "Pricing Rehearsal was staged for the crew." in response
+    assert "AgntID released scene state" in response
+    assert "Program shows Host." in response
+    assert "Typed OBS confirmation is unavailable" in response
+    assert "OBS confirms" not in response
+    assert agent.state.preview is None and agent.state.program is None
+
+
+@pytest.mark.parametrize("typed_take_result", [False, True])
+@pytest.mark.asyncio
+async def test_projected_program_read_cannot_confirm_the_take(
+    typed_take_result,
+) -> None:
+    runtime = FakeRuntime()
+    runtime.results["get_scene_state"] = Result(
+        "allowed",
+        released_answer="Program currently shows Launch Teaser.",
+        native_operation_id="agnt-read",
+    )
+    if not typed_take_result:
+        runtime.results["take_scene"] = Result(
+            "allowed", released_answer="Launch Teaser was taken to Program."
+        )
+    evidence = []
+    agent = ProducerAgent(
+        runtime,
+        ScriptedModel(proposal("take_scene", "launch_teaser")),
+        "Rundown",
+        lambda stage, **fields: evidence.append((stage, fields)),
+    )
+    await agent.submit(TAKE)
+    pending = agent.cues.pending
+    assert pending is not None
+
+    response = await agent.send(pending.cue_id)
+
+    assert "Program currently shows Launch Teaser." in response
+    assert "Fresh typed OBS confirmation is unavailable" in response
+    assert "OBS confirms" not in response
+    if not typed_take_result:
+        assert "Launch Teaser was taken to Program." in response
+    assert agent.state.program == ("launch_teaser" if typed_take_result else None)
+    assert runtime.calls[0][0].task_id != runtime.calls[1][0].task_id
+    assert any(
+        stage == "cue_readback_projected"
+        and fields["native_operation_id"] == "agnt-read"
+        for stage, fields in evidence
+    )
