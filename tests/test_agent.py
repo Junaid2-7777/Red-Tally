@@ -186,9 +186,16 @@ async def test_take_requires_exact_scene_and_task_shortlist() -> None:
     assert runtime.calls == []
 
     runtime.operations = ("get_scene_state",)
-    assert "did not shortlist" in await agent.submit(TAKE)
+    omitted = await agent.submit(TAKE)
+    assert "did not shortlist" in omitted
+    assert "No cue is pending" in omitted
+    assert OBS_CUE in omitted
+    repeated = await agent.submit(OBS_CUE)
+    assert "Put Launch Teaser on the OBS Program output now." in repeated
+    assert agent.cues.pending is None
     assert len(model.offered) == 2
     assert runtime.closed == runtime.tasks
+    assert runtime.calls == []
 
 
 @pytest.mark.asyncio

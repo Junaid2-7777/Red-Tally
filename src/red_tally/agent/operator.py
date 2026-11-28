@@ -133,7 +133,15 @@ class ProducerAgent:
                         operation="take_scene",
                         scene_id=target,
                     )
-                    return "AgntID did not shortlist a Program take for this task."
+                    scene = SCENE_LABELS[target]
+                    example = f"Set the OBS Program scene to {scene} now."
+                    if brief.rstrip(".!").casefold() == example[:-1].casefold():
+                        example = f"Put {scene} on the OBS Program output now."
+                    return (
+                        "AgntID did not shortlist a Program take for this task. "
+                        "No cue is pending.\n"
+                        f"If you still intend the cut, try a fresh cue. “{example}”"
+                    )
                 return await self._plan(
                     task,
                     brief,
