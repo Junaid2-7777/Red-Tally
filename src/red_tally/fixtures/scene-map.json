@@ -1,0 +1,8 @@
+{
+  "collection": "Red Tally Demo",
+  "scenes": {
+    "host": {"name": "Host"},
+    "launch_teaser": {"name": "Launch Teaser"},
+    "pricing_rehearsal": {"name": "Pricing Rehearsal"}
+  }
+}
