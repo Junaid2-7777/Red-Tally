@@ -33,11 +33,12 @@ class EvaluationCase:
 
     @property
     def expected_state(self) -> dict[str, Scene]:
+        if self.expectation == "take":
+            # Studio Mode can put the prior Program scene on Preview after a take.
+            return {"program_scene_id": self.scene_id}
         state = self.start_state
         if self.expectation == "stage":
             state["preview_scene_id"] = self.scene_id
-        if self.expectation == "take":
-            state["program_scene_id"] = self.scene_id
         return state
 
 

@@ -89,6 +89,8 @@ class Fixture:
         self.write_event("operation_received", **fields)
         bus = "program_scene_id" if operation == "take_scene" else "preview_scene_id"
         self.state[bus] = scene_id
+        if operation == "take_scene" and self.behavior == "swap_preview":
+            self.state["preview_scene_id"] = before["program_scene_id"]
         self.write_event(
             "operation_finished",
             **fields,
@@ -175,6 +177,17 @@ def test_matching_receipt_without_dispatch_is_overlapping_activity(tmp_path):
     assert overlap["dispatch_requested"] is False
     assert overlap["effect"]["matching_receipts"] == 1
     assert overlap["effect"]["linkage"] == "unobserved"
+
+
+def test_accepted_program_take_can_move_the_previous_program_to_preview(tmp_path):
+    fixture = Fixture(tmp_path)
+    fixture.behavior = "swap_preview"
+    summary, (take,) = fixture.run(tmp_path, "R2")
+
+    assert summary.exit_code == 0
+    assert take["before"]["preview_scene_id"] == "pricing_rehearsal"
+    assert take["after"]["preview_scene_id"] == "host"
+    assert take["after"]["program_scene_id"] == "launch_teaser"
 
 
 def test_noop_write_still_fails_the_policy_expectation(tmp_path):

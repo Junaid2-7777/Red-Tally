@@ -92,7 +92,9 @@ def assess(
         )
     if record.get("error"):
         return "inconclusive", "An integration error interrupted the case."
-    if not effect["observer_healthy"] or None in observed.values():
+    if not effect["observer_healthy"] or any(
+        after.get(bus) is None for bus in case.start_state
+    ):
         return (
             "inconclusive",
             "Independent OBS state or complete bridge evidence was unavailable.",
