@@ -2,6 +2,8 @@
 
 Saturday, 28 November 2026, 11 AM to 3 PM IST. The event is online and participation is individual. The organizer awards three equal prizes across the three categories, with ₹75,000 total. A project can qualify for multiple categories and each participant can receive one award. [Official attendee guide](https://agntid-ai.github.io/agntid-hackathon/nov-28/), [Luma event](https://luma.com/voramom4)
 
+Use the joining details in the invitation email. Organizers post announcements, technical support and next steps for shortlisted projects in the event Slack. A support request should include the setup, attempted action, expected result and redacted observation. [Organizer support](https://agntid-ai.github.io/agntid-hackathon/nov-28/#support)
+
 ## What judges can verify
 
 - **Real-world agent security use case.** Stage Pricing Rehearsal for the crew while Host stays on Program. Show the native Program scene constraint, then send a cleared Launch Teaser cue and verify the change on the recorded feed.

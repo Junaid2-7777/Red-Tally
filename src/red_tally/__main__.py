@@ -163,6 +163,8 @@ async def _readiness(runtime: AgntRuntime, args: argparse.Namespace) -> int:
                     {
                         "task_id": task.task_id,
                         "intent_snapshot_id": task.intent_snapshot_id,
+                        "intent_engine_id": task.intent_engine_id,
+                        "intent_engine_version": task.intent_engine_version,
                         "shortlisted_tools": [tool.name for tool in task.tools],
                         "operation": operation,
                         "outcome": result.outcome,

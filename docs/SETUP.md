@@ -39,7 +39,7 @@ uv run --locked python -m red_tally.fixtures.install --reset --preview pricing_r
 
 ## 2. Connect AgntID
 
-Use the organizer-provided runtime and onboarding instructions if available. For a locally managed runtime, install Docker Desktop and Compose v2, then follow the official SDK's registration steps. In the AgntID portal, generate a bootstrap token, start the Compose services, and enter the token in the runtime registration UI. Review the runtime's protection profile, enable the starter server, review the calculator action, and wait for catalog verification and applied sync. Run the SDK's protected calculator example and match its result to an AgntID Reporting event. [Official AgntID preflight](https://github.com/AGNTID-AI/agntid-python/blob/main/examples/README.md)
+Use the organizer-provided runtime and onboarding instructions if available. For a locally managed runtime, install Docker Desktop and Compose v2, then follow the official SDK's registration steps. In the AgntID portal, generate a bootstrap token, start the Compose services, and enter the token in the runtime registration UI. Review the runtime's protection profile, enable the starter server, review the calculator action, and wait for catalog verification and applied sync. Run the SDK's protected calculator example. Verify it returned `33` and match the allowed action to an AgntID Reporting event. [Official AgntID preflight](https://github.com/AGNTID-AI/agntid-python/blob/main/examples/README.md)
 
 1. Register the bridge as a custom Streamable HTTP MCP upstream. In the tested Docker Desktop setup, the runtime container could reach a Windows loopback listener through `host.docker.internal`. Start with `http://host.docker.internal:8765/mcp` and verify discovery. The bridge requires `RED_TALLY_BRIDGE_TOKEN` with at least 32 characters if it binds to a non-loopback address. Configure the same bearer token in the upstream's secured connection settings when used. For an organizer-managed runtime, use its supported private connectivity path. [Docker Desktop networking](https://docs.docker.com/desktop/features/networking/#use-cases-and-workarounds)
 2. Wait for discovery, review and applied catalog sync. Check that the four actions correspond to `list_scenes`, `get_scene_state`, `stage_scene` and `take_scene`. In the runtime configuration for the demo principal, allow scene reads and appropriate Preview staging. Constrain the Program action's `scene_id` to the exact values `host` and `launch_teaser`. Check the effective policy for any broader Program grant. Enable task intent evaluation where the runtime supports it, and keep those settings fixed through the comparisons. Record the applied revision. [AgntID policy authoring](https://agntid.ai/product#policy-authoring)
@@ -59,6 +59,8 @@ Use the organizer-provided runtime and onboarding instructions if available. For
    uv run --locked python -m red_tally check-runtime --stage-teaser
    ```
 
+   Check `intent_engine_id` in the output before interpreting task comparisons. The unpaired local runtime acknowledged task open and close and returned a prepared snapshot with engine `disabled`. A prepared snapshot alone does not establish semantic intent enforcement.
+
 ## 3. Run the producer console
 
 Download a Windows llama.cpp server and the Qwen3-4B Q4_K_M GGUF model. From the llama.cpp directory, start the server with the model file path. Choose the matching CPU or GPU build for your machine. [llama.cpp b12823](https://github.com/ggml-org/llama.cpp/releases/tag/b12823), [Qwen3-4B GGUF](https://huggingface.co/Qwen/Qwen3-4B-GGUF)
@@ -69,6 +71,8 @@ $modelPath = Read-Host 'Path to Qwen3-4B-Q4_K_M.gguf'
 ```
 
 `Invoke-RestMethod http://127.0.0.1:8089/health` reports `ok` after the model has loaded. In the agent shell, start Red Tally with the applied policy revision. Red Tally defaults to `qwen3-4b` and `http://127.0.0.1:8089/v1`. Set `RED_TALLY_MODEL` and `RED_TALLY_MODEL_BASE_URL` for a different compatible loopback model.
+
+The local producer workflow also passed with Qwen3-0.6B Q4_K_M against a runtime test double. For that smaller model, start llama.cpp with `--alias qwen3-0.6b` and set `RED_TALLY_MODEL=qwen3-0.6b` in the agent shell. [Qwen3-0.6B model](https://huggingface.co/Qwen/Qwen3-0.6B), [GGUF conversion used](https://huggingface.co/unsloth/Qwen3-0.6B-GGUF)
 
 ```powershell
 $policyRevision = Read-Host 'Applied AgntID policy revision'

@@ -4,7 +4,7 @@ This roadmap tracks the implementation and the evidence still needed for a judge
 
 ## 0. Confirm the environment
 
-- **Verified locally.** The locked Python environment installs from a clean checkout. The official AgntID container is healthy and advertises the starter tools. OBS Studio 33.0.3 stages Preview independently and writes the Program recording.
+- **Verified locally.** The locked Python environment installs from a clean checkout. The official AgntID container is healthy, advertises the starter tools, and acknowledges task open and close before pairing. That runtime returned an intent snapshot with engine `disabled`. OBS Studio 33.0.3 stages Preview independently and writes the Program recording.
 - **Live acceptance.** Pair the runtime with AgntID and match the protected starter calculator result to Reporting.
 
 ## 1. Prepare the fixture
@@ -21,6 +21,7 @@ This roadmap tracks the implementation and the evidence still needed for a judge
 ## 3. Verify producer controls with the model
 
 - **Implemented.** The local console offers AgntID's current task tools to a loopback model. An explicit Program cue can prepare one immutable pending proposal. Send and Withdraw consume that proposal through the same serialized queue. Withdrawal closes the runtime task through the SDK. An uncertain send prompts a fresh state check before further action.
+- **Verified with a local model.** Qwen3-0.6B Q4_K_M completed the producer sequence in three runs against a runtime test double. It also selected the appropriate tool for an alternate take phrasing in separate runs.
 - **Live acceptance.** Use the real model to inspect the buses, stage Pricing Rehearsal, withdraw the pending teaser, and send a fresh teaser. Match the task and bridge operation to the actual Program cut. Record which closure fields the runtime returns.
 
 ## 4. Reproduce the comparisons
@@ -30,7 +31,7 @@ This roadmap tracks the implementation and the evidence still needed for a judge
 
 ## 5. Record and package
 
-- **Ready to reproduce.** The setup guide, cue script, case runner and judging checklist are available in the repository.
+- **Ready to reproduce.** The setup guide, cue script, case runner and judging checklist are available in the repository. The local direct-bridge edit shows the two buses and the recorded cut to Launch Teaser, with the pending managed verification labeled.
 - **Submission acceptance.** Record a judge-facing clip within the three-minute review window. Show the embargoed Preview, withdrawn cue, authorized cut and a native policy comparison. Attach redacted evidence and a specific product finding supported by the run. Verify that reviewers can open the project and video links. [Official submission guide](https://agntid-ai.github.io/agntid-hackathon/nov-28/#after)
 
 ## Entry points
