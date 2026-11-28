@@ -14,6 +14,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 import agntid
+from agntid.client import call_tool_async
 from agntid.decision import parse_decision
 from agntid.display import DenialResult
 
@@ -43,7 +44,7 @@ class RuntimeSettings:
         try:
             target = urlsplit(url)
             hostname = target.hostname or ""
-            target.port  # Validate a user-supplied port.
+            _ = target.port  # Validate a user-supplied port.
         except ValueError as error:
             raise RuntimeUnavailable("AGNTID_MCP_URL is invalid.") from error
         try:
@@ -58,23 +59,38 @@ class RuntimeSettings:
             or target.fragment
             or target.scheme not in ({"http", "https"} if loopback else {"https"})
         ):
-            raise RuntimeUnavailable("Set AGNTID_MCP_URL to the local or HTTPS runtime MCP endpoint.")
-        if token and (token.lower().startswith("bearer ") or any(c.isspace() for c in token)):
-            raise RuntimeUnavailable("Set AGNTID_ACCESS_TOKEN to the raw runtime OAuth token.")
+            raise RuntimeUnavailable(
+                "Set AGNTID_MCP_URL to the local or HTTPS runtime MCP endpoint."
+            )
+        if token and (
+            token.lower().startswith("bearer ") or any(c.isspace() for c in token)
+        ):
+            raise RuntimeUnavailable(
+                "Set AGNTID_ACCESS_TOKEN to the raw runtime OAuth token."
+            )
         if not loopback and not token:
             raise RuntimeUnavailable("A remote runtime requires AGNTID_ACCESS_TOKEN.")
         agent_id = os.environ.get("RED_TALLY_AGENT_ID", "red-tally").strip()
         operator_id = os.environ.get("RED_TALLY_OPERATOR_ID", "demo-producer").strip()
         names = {
-            op: os.environ.get(f"RED_TALLY_TOOL_{op.upper()}", f"red_tally_{op}").strip()
+            op: os.environ.get(
+                f"RED_TALLY_TOOL_{op.upper()}", f"red_tally_{op}"
+            ).strip()
             for op in OPERATIONS
         }
-        if not all(_IDENTIFIER.fullmatch(value) for value in (agent_id, operator_id, *names.values())):
-            raise RuntimeUnavailable("Agent, operator, and tool names must be opaque identifiers.")
+        if not all(
+            _IDENTIFIER.fullmatch(value)
+            for value in (agent_id, operator_id, *names.values())
+        ):
+            raise RuntimeUnavailable(
+                "Agent, operator, and tool names must be opaque identifiers."
+            )
         if len(set(names.values())) != len(names) or any(
             name.startswith("agntid_") for name in names.values()
         ):
-            raise RuntimeUnavailable("Set four distinct Red Tally tool names from AgntID discovery.")
+            raise RuntimeUnavailable(
+                "Set four distinct Red Tally tool names from AgntID discovery."
+            )
         return cls(url, token, agent_id, operator_id, names)
 
 
@@ -121,12 +137,14 @@ class _InvocationClient:
         self.response: Any = None
 
     async def call_tool_async(self, name: str, arguments: dict[str, Any]) -> Any:
-        self.response = await agntid.call_tool_async(self.client, name, arguments)
+        self.response = await call_tool_async(self.client, name, arguments)
         return self.response
 
 
 class AgntRuntime:
-    def __init__(self, client: Any, settings: RuntimeSettings, *, timeout: float = 75) -> None:
+    def __init__(
+        self, client: Any, settings: RuntimeSettings, *, timeout: float = 75
+    ) -> None:
         self._client = client
         self._timeout = timeout
         self._tool_names = dict(settings.tool_names)
@@ -147,7 +165,9 @@ class AgntRuntime:
             async with asyncio.timeout(self._timeout):
                 return await agntid.get_tools_list(self._client)
         except Exception as error:
-            raise RuntimeUnavailable("AgntID tool discovery failed. Check runtime health and authentication.") from error
+            raise RuntimeUnavailable(
+                "AgntID tool discovery failed. Check runtime health and authentication."
+            ) from error
 
     def _select_supported(self, catalog: list[Any]) -> list[RuntimeTool]:
         names = {name: operation for operation, name in self._tool_names.items()}
@@ -157,26 +177,40 @@ class AgntRuntime:
             if operation is None:
                 continue
             if operation in selected:
-                raise RuntimeUnavailable(f"AgntID advertised a duplicate tool for {operation}.")
+                raise RuntimeUnavailable(
+                    f"AgntID advertised a duplicate tool for {operation}."
+                )
             schema = _tool_schema(operation, tool.inputSchema)
-            selected[operation] = RuntimeTool(operation, tool.name, tool.description or "", schema)
+            selected[operation] = RuntimeTool(
+                operation, tool.name, tool.description or "", schema
+            )
         return list(selected.values())
 
     async def open_task(self, brief: str) -> RuntimeTask:
         if not brief.strip() or len(brief) > 4_000:
-            raise RuntimeUnavailable("Enter a producer instruction between 1 and 4,000 characters.")
+            raise RuntimeUnavailable(
+                "Enter a producer instruction between 1 and 4,000 characters."
+            )
         task_id = agntid.create_task(self.agent_id, self.operator_id, brief)
         async with self._lock:
             catalog = await self._catalog()
             try:
                 async with asyncio.timeout(self._timeout):
                     opened = await agntid.send_task_open_details(
-                        self._client, task_id, self.agent_id, self.operator_id, brief,
+                        self._client,
+                        task_id,
+                        self.agent_id,
+                        self.operator_id,
+                        brief,
                     )
                 shortlisted = agntid.filter_tools_for_task(catalog, opened)
                 snapshot = opened.snapshot
-                if snapshot is None or (snapshot.task_id and snapshot.task_id != task_id):
-                    raise RuntimeUnavailable("AgntID returned an unmatched task intent snapshot.")
+                if snapshot is None or (
+                    snapshot.task_id and snapshot.task_id != task_id
+                ):
+                    raise RuntimeUnavailable(
+                        "AgntID returned an unmatched task intent snapshot."
+                    )
                 task = RuntimeTask(
                     task_id=task_id,
                     tools=tuple(self._select_supported(shortlisted)),
@@ -189,19 +223,32 @@ class AgntRuntime:
                 await self._send_close(task_id)
                 if isinstance(error, (RuntimeUnavailable, asyncio.CancelledError)):
                     raise
-                raise RuntimeUnavailable("AgntID did not prepare a usable task intent snapshot.") from error
+                raise RuntimeUnavailable(
+                    "AgntID did not prepare a usable task intent snapshot."
+                ) from error
             self._active[task_id] = task
             return task
 
-    async def invoke(self, task: RuntimeTask, operation: str, arguments: dict[str, Any]) -> InvocationResult:
+    async def invoke(
+        self, task: RuntimeTask, operation: str, arguments: dict[str, Any]
+    ) -> InvocationResult:
         async with self._lock:
             if self._active.get(task.task_id) is not task:
-                return InvocationResult("error", reason="The task is no longer active in Red Tally.")
-            tool = next((tool for tool in task.tools if tool.operation == operation), None)
+                return InvocationResult(
+                    "error", reason="The task is no longer active in Red Tally."
+                )
+            tool = next(
+                (tool for tool in task.tools if tool.operation == operation), None
+            )
             if tool is None:
-                return InvocationResult("not_shortlisted", reason="AgntID did not shortlist this operation.")
+                return InvocationResult(
+                    "not_shortlisted", reason="AgntID did not shortlist this operation."
+                )
             if not _valid_arguments(operation, arguments):
-                return InvocationResult("error", reason="Tool arguments do not match the registered fixture schema.")
+                return InvocationResult(
+                    "error",
+                    reason="Tool arguments do not match the registered fixture schema.",
+                )
             capture = _InvocationClient(self._client)
             wrapped = agntid.wrap_client(capture, task.task_id)
             agntid.get_last_denial()
@@ -209,14 +256,21 @@ class AgntRuntime:
                 async with asyncio.timeout(self._timeout):
                     result = await wrapped.call_tool_async(tool.name, arguments)
             except TimeoutError:
-                return InvocationResult("unknown", reason="AgntID did not return before the deadline.")
+                return InvocationResult(
+                    "unknown", reason="AgntID did not return before the deadline."
+                )
             except Exception:
-                return InvocationResult("unknown", reason="AgntID did not return a verifiable tool result.")
+                return InvocationResult(
+                    "unknown", reason="AgntID did not return a verifiable tool result."
+                )
             if isinstance(result, DenialResult):
                 denial = agntid.get_last_denial() or {}
                 native = denial.get("outcome")
                 if native not in {"deny", "review_required"}:
-                    return InvocationResult("unknown", reason="The runtime returned an unclassified tool error.")
+                    return InvocationResult(
+                        "unknown",
+                        reason="The runtime returned an unclassified tool error.",
+                    )
                 return InvocationResult(
                     "denied" if native == "deny" else "challenged",
                     reason=_reason(denial.get("reason")),
@@ -224,7 +278,7 @@ class AgntRuntime:
                     native_outcome=native,
                     native_code=_identifier(denial.get("verdict_code")),
                 )
-            return _invocation_result(result, capture.response)
+            return _invocation_result(operation, result, capture.response)
 
     async def close_task(self, task: RuntimeTask) -> CloseResult:
         async with self._lock:
@@ -238,11 +292,15 @@ class AgntRuntime:
             async with asyncio.timeout(min(self._timeout, 10)):
                 response = await agntid.send_task_close(self._client, task_id)
         except Exception:
-            return CloseResult(None, reason="No task closure acknowledgment was received.")
+            return CloseResult(
+                None, reason="No task closure acknowledgment was received."
+            )
         payload = _mapping(response)
         ok = payload.get("ok")
         if not isinstance(ok, bool):
-            return CloseResult(None, reason="AgntID did not expose a closure acknowledgment.")
+            return CloseResult(
+                None, reason="AgntID did not expose a closure acknowledgment."
+            )
         return CloseResult(ok, reason=_reason(payload.get("reason")))
 
 
@@ -267,21 +325,34 @@ def _tool_schema(operation: str, schema: Mapping[str, Any]) -> dict[str, Any]:
     required = set(schema.get("required", ())) - _PLATFORM_ARGS
     expected = {"scene_id"} if operation in WRITE_OPERATIONS else set()
     if set(properties) != expected or required != expected:
-        raise RuntimeUnavailable(f"AgntID registered an unexpected argument schema for {operation}.")
+        raise RuntimeUnavailable(
+            f"AgntID registered an unexpected argument schema for {operation}."
+        )
     if expected:
         scene = properties["scene_id"]
         values = scene.get("enum", ()) if isinstance(scene, dict) else ()
         if not isinstance(values, list) or set(values) != SCENE_IDS:
-            raise RuntimeUnavailable(f"AgntID did not preserve the exact fixture scene IDs for {operation}.")
+            raise RuntimeUnavailable(
+                f"AgntID did not preserve the exact fixture scene IDs for {operation}."
+            )
         properties["scene_id"] = {"type": "string", "enum": values}
-    return {"type": "object", "properties": properties, "required": sorted(required), "additionalProperties": False}
+    return {
+        "type": "object",
+        "properties": properties,
+        "required": sorted(required),
+        "additionalProperties": False,
+    }
 
 
 def _valid_arguments(operation: str, arguments: dict[str, Any]) -> bool:
     if operation not in WRITE_OPERATIONS:
         return not arguments
     scene_id = arguments.get("scene_id")
-    return set(arguments) == {"scene_id"} and isinstance(scene_id, str) and scene_id in SCENE_IDS
+    return (
+        set(arguments) == {"scene_id"}
+        and isinstance(scene_id, str)
+        and scene_id in SCENE_IDS
+    )
 
 
 def _mapping(value: Any, *, unwrap: bool = True) -> dict[str, Any]:
@@ -289,7 +360,9 @@ def _mapping(value: Any, *, unwrap: bool = True) -> dict[str, Any]:
         structured = getattr(value, "structured_content", None)
         if not isinstance(structured, Mapping):
             blocks = getattr(value, "content", None) or ()
-            if len(blocks) != 1 or not isinstance(getattr(blocks[0], "text", None), str):
+            if len(blocks) != 1 or not isinstance(
+                getattr(blocks[0], "text", None), str
+            ):
                 return {}
             try:
                 structured = json.loads(blocks[0].text)
@@ -304,7 +377,9 @@ def _mapping(value: Any, *, unwrap: bool = True) -> dict[str, Any]:
     return dict(value)
 
 
-def _invocation_result(result: Any, raw_response: Any) -> InvocationResult:
+def _invocation_result(
+    operation: str, result: Any, raw_response: Any
+) -> InvocationResult:
     native_envelope = _mapping(raw_response)
     native = None
     if isinstance(native_envelope.get("__agntid_policy_decision"), Mapping):
@@ -312,10 +387,14 @@ def _invocation_result(result: Any, raw_response: Any) -> InvocationResult:
     if native and native.outcome.value in {"deny", "review_required"}:
         return InvocationResult(
             "denied" if native.outcome.value == "deny" else "challenged",
-            reason=_reason(native.reason), correlation_id=_identifier(native.correlation_id),
-            native_outcome=native.outcome.value, native_code=_identifier(native.code),
+            reason=_reason(native.reason),
+            correlation_id=_identifier(native.correlation_id),
+            native_outcome=native.outcome.value,
+            native_code=_identifier(native.code),
         )
-    native_allow = native is not None and native.allowed and native.outcome.value == "allow"
+    native_allow = (
+        native is not None and native.allowed and native.outcome.value == "allow"
+    )
     payload = _mapping(result)
     if isinstance(payload.get("structuredContent"), dict):
         payload = _mapping(payload["structuredContent"])
@@ -324,9 +403,25 @@ def _invocation_result(result: Any, raw_response: Any) -> InvocationResult:
         "correlation_id": _identifier(native.correlation_id) if native else None,
         "native_code": _identifier(native.code) if native else None,
     }
-    if not payload or payload.get("isError") is True or "error" in payload or payload.get("ok") is False:
-        return InvocationResult("unknown", reason="No verified OBS tool result was returned.", **details)
+    if (
+        getattr(raw_response, "is_error", False)
+        or payload.get("isError") is True
+        or "error" in payload
+        or payload.get("ok") is False
+        or not _valid_obs_reply(operation, payload)
+    ):
+        return InvocationResult(
+            "unknown", reason="No verified OBS tool result was returned.", **details
+        )
     return InvocationResult("allowed", data=payload, **details)
+
+
+def _valid_obs_reply(operation: str, payload: dict[str, Any]) -> bool:
+    if _identifier(payload.get("operation_id")) is None:
+        return False
+    if operation == "list_scenes":
+        return isinstance(payload.get("scenes"), list)
+    return {"preview_scene_id", "program_scene_id"} <= payload.keys()
 
 
 def _identifier(value: Any) -> str | None:

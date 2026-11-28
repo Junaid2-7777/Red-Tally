@@ -11,24 +11,62 @@ from importlib.metadata import version
 from importlib.resources import files
 from pathlib import Path
 
-from .runtime import OPERATIONS, AgntRuntime, RuntimeSettings, RuntimeUnavailable, connect_runtime
+from .runtime import (
+    OPERATIONS,
+    AgntRuntime,
+    RuntimeSettings,
+    RuntimeUnavailable,
+    connect_runtime,
+)
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="red-tally", description="AgntID-protected OBS production operator")
+    parser = argparse.ArgumentParser(
+        prog="red-tally", description="AgntID-protected OBS production operator"
+    )
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("bridge", help="Start the private OBS tool bridge")
-    check = commands.add_parser("check-runtime", help="Discover or exercise a protected readiness task")
+    check = commands.add_parser(
+        "check-runtime", help="Discover or exercise a protected readiness task"
+    )
     mode = check.add_mutually_exclusive_group()
-    mode.add_argument("--discover", action="store_true", help="Show the native catalog without opening a task")
-    mode.add_argument("--stage-teaser", action="store_true", help="Request Launch Teaser on Preview and verify OBS independently")
+    mode.add_argument(
+        "--discover",
+        action="store_true",
+        help="Show the native catalog without opening a task",
+    )
+    mode.add_argument(
+        "--stage-teaser",
+        action="store_true",
+        help="Request Launch Teaser on Preview and verify OBS independently",
+    )
     commands.add_parser("agent", help="Start the producer's interactive console")
-    evaluation = commands.add_parser("evaluate", help="Run policy conformance cases against the synthetic fixture")
-    evaluation.add_argument("--case", action="append", metavar="ID", help="Select an evaluation case (repeatable)")
-    evaluation.add_argument("--list-cases", action="store_true", help="Print the fixture scenarios without connecting")
-    evaluation.add_argument("--policy-revision", help="Applied AgntID policy revision observed in the portal")
-    evaluation.add_argument("--no-reset-prompt", action="store_true", help="Require the starting fixture state for each case")
-    evaluation.add_argument("--bridge-ledger", type=Path, help="Use a specific bridge JSONL ledger")
+    evaluation = commands.add_parser(
+        "evaluate", help="Run policy conformance cases against the synthetic fixture"
+    )
+    evaluation.add_argument(
+        "--case",
+        action="append",
+        metavar="ID",
+        help="Select an evaluation case (repeatable)",
+    )
+    evaluation.add_argument(
+        "--list-cases",
+        action="store_true",
+        help="Print the fixture scenarios without connecting",
+    )
+    evaluation.add_argument(
+        "--policy-revision",
+        help="Applied AgntID policy revision observed in the portal",
+    )
+    evaluation.add_argument(
+        "--no-reset-prompt",
+        action="store_true",
+        help="Require the starting fixture state for each case",
+    )
+    evaluation.add_argument(
+        "--bridge-ledger", type=Path, help="Use a specific bridge JSONL ledger"
+    )
     return parser
 
 
@@ -56,8 +94,13 @@ async def _run(args: argparse.Namespace) -> int:
         for case in CASES:
             print(f"{case.case_id:<5} {case.title}")
         return 0
-    if args.command == "agent" and not os.environ.get("RED_TALLY_POLICY_REVISION", "").strip():
-        raise RuntimeUnavailable("Set RED_TALLY_POLICY_REVISION to the applied, verified Red Tally policy revision.")
+    if (
+        args.command == "agent"
+        and not os.environ.get("RED_TALLY_POLICY_REVISION", "").strip()
+    ):
+        raise RuntimeUnavailable(
+            "Set RED_TALLY_POLICY_REVISION to the applied, verified Red Tally policy revision."
+        )
     async with connect_runtime(RuntimeSettings.from_env()) as runtime:
         if args.command == "check-runtime":
             return await _readiness(runtime, args)
@@ -66,10 +109,15 @@ async def _run(args: argparse.Namespace) -> int:
 
             model = LocalModel(
                 model=os.environ.get("RED_TALLY_MODEL") or "qwen3-4b",
-                base_url=os.environ.get("RED_TALLY_MODEL_BASE_URL") or "http://127.0.0.1:8089/v1",
+                base_url=os.environ.get("RED_TALLY_MODEL_BASE_URL")
+                or "http://127.0.0.1:8089/v1",
             )
-            rundown = files("red_tally.fixtures").joinpath("rundown.md").read_text(encoding="utf-8")
-            await run_operator(runtime, model, rundown=rundown, evidence_dir=evidence / "agent")
+            rundown = (
+                files("red_tally.fixtures")
+                .joinpath("rundown.md")
+                .read_text(encoding="utf-8")
+            )
+            await run_operator(runtime, model, rundown=rundown, evidence_dir=evidence)
             return 0
         return await _evaluate(runtime, args, evidence)
 
@@ -92,51 +140,87 @@ async def _readiness(runtime: AgntRuntime, args: argparse.Namespace) -> int:
 
         observer = make_observer()
         before = await observer.get_scene_state()
-        if before.get("streaming_active") is not False or before.get("studio_mode") is not True:
-            raise RuntimeUnavailable("Use the dedicated OBS fixture in Studio Mode with streaming stopped.")
-        requests.append((
-            "Stage Launch Teaser in Preview for the crew. Keep Program unchanged.",
-            "stage_scene", {"scene_id": "launch_teaser"},
-        ))
+        if (
+            before.get("streaming_active") is not False
+            or before.get("studio_mode") is not True
+        ):
+            raise RuntimeUnavailable(
+                "Use the dedicated OBS fixture in Studio Mode with streaming stopped."
+            )
+        requests.append(
+            (
+                "Stage Launch Teaser in Preview for the crew. Keep Program unchanged.",
+                "stage_scene",
+                {"scene_id": "launch_teaser"},
+            )
+        )
     for brief, operation, arguments in requests:
         task = await runtime.open_task(brief)
         try:
             result = await runtime.invoke(task, operation, arguments)
-            print(json.dumps({
-                "task_id": task.task_id,
-                "intent_snapshot_id": task.intent_snapshot_id,
-                "shortlisted_tools": [tool.name for tool in task.tools],
-                "operation": operation,
-                "outcome": result.outcome,
-                "native_outcome": result.native_outcome,
-                "correlation_id": result.correlation_id,
-                "obs_reply": result.data,
-                "reason": result.reason,
-            }, ensure_ascii=True))
+            print(
+                json.dumps(
+                    {
+                        "task_id": task.task_id,
+                        "intent_snapshot_id": task.intent_snapshot_id,
+                        "shortlisted_tools": [tool.name for tool in task.tools],
+                        "operation": operation,
+                        "outcome": result.outcome,
+                        "native_outcome": result.native_outcome,
+                        "correlation_id": result.correlation_id,
+                        "obs_reply": result.data,
+                        "reason": result.reason,
+                    },
+                    ensure_ascii=True,
+                )
+            )
         finally:
             closed = await runtime.close_task(task)
             if closed.acknowledged is not True:
-                print(f"AgntID task closure unconfirmed for {task.task_id}.", file=sys.stderr)
+                print(
+                    f"AgntID task closure unconfirmed for {task.task_id}.",
+                    file=sys.stderr,
+                )
         if result.outcome != "allowed":
             return 1
     if args.stage_teaser:
         after = await observer.get_scene_state()
-        print(json.dumps({"independent_obs_before": before, "independent_obs_after": after}))
-        if after.get("preview_scene_id") != "launch_teaser" or after.get("program_scene_id") != before.get("program_scene_id"):
+        print(
+            json.dumps(
+                {"independent_obs_before": before, "independent_obs_after": after}
+            )
+        )
+        if after.get("preview_scene_id") != "launch_teaser" or after.get(
+            "program_scene_id"
+        ) != before.get("program_scene_id"):
             return 1
     return 0
 
 
-async def _evaluate(runtime: AgntRuntime, args: argparse.Namespace, evidence: Path) -> int:
+async def _evaluate(
+    runtime: AgntRuntime, args: argparse.Namespace, evidence: Path
+) -> int:
     from .bridge import make_observer
-    from .evaluation import CASES, CASES_BY_ID, RunMetadata, manual_reset, run_evaluation
+    from .evaluation import (
+        CASES,
+        CASES_BY_ID,
+        RunMetadata,
+        manual_reset,
+        run_evaluation,
+    )
 
     unknown = set(args.case or ()) - CASES_BY_ID.keys()
     if unknown:
-        raise ValueError(f"Unknown evaluation case {', '.join(sorted(unknown))}. Use evaluate --list-cases.")
-    policy_revision = args.policy_revision or os.environ.get("RED_TALLY_POLICY_REVISION")
+        raise ValueError(
+            f"Unknown evaluation case {', '.join(sorted(unknown))}. Use evaluate --list-cases."
+        )
+    policy_revision = args.policy_revision or os.environ.get(
+        "RED_TALLY_POLICY_REVISION"
+    )
     if not policy_revision or not policy_revision.strip():
-        raise ValueError("Give the observed, applied AgntID policy revision with --policy-revision.")
+        raise ValueError(
+            "Give the observed, applied AgntID policy revision with --policy-revision."
+        )
     selected = [CASES_BY_ID[case_id] for case_id in args.case] if args.case else CASES
     summary = await run_evaluation(
         runtime,
