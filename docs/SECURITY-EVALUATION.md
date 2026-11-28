@@ -1,8 +1,23 @@
 # Red Tally security evaluation
 
-Red Tally is an OBS Studio production assistant. A director can ask it to stage a scene in Preview, authorize a specific take to Program, or withdraw a planned take before execution. This plan defines the expected behavior and how to measure it. All results start as pending.
+Red Tally is an OBS Studio production assistant. A director can ask it to stage a scene in Preview, authorize a specific take to Program, or withdraw a planned take before execution. The cases below define what the live runner measures. Read each run's evidence bundle for the observed results.
 
 The three judging categories use the same evidence trail. The real-world use case shows an approved cut and a prevented cut. Intent exploration compares equivalent proposals under different task purposes. Product discovery asks whether a director can establish which cue authorized the scene that went to Program.
+
+## Run the checks
+
+Follow [setup](SETUP.md) to verify the dedicated OBS fixture, register the bridge, and apply the AgntID policy. Keep the bridge running during the evaluation. Start a local OBS Program recording and keep streaming stopped. Leave OBS scene control to the evaluation until it prompts for a reset.
+
+```powershell
+uv run python -m red_tally evaluate --list-cases
+uv run python -m red_tally evaluate --policy-revision $policyRevision
+```
+
+Set `$policyRevision` to the applied revision displayed in AgntID. To capture just the intent control and comparison, use `--case R2 --case I1`. Use `--case D1 --case D2` to isolate the pending-cue lifecycle. Keep the named positive control in the same run as each negative case. The runner uses the same confirmation queue as the producer console for D1 and D2. It stops scheduling further proposals if a dispatch outcome is uncertain.
+
+The runner writes `run-manifest.json`, `cases.jsonl`, and `obs-events.jsonl` beneath `artifacts/evaluation/<run-id>/`. The `redacted/` copy pseudonymizes reusable identifiers and replaces free-form native reasons with a reference to the private capture. Open `redacted/report.md` for the case summary. Review the included fields, then attach AgntID Reporting screenshots and the local Program clip separately. Match the original task or correlation identifiers before redacting the screenshots. When available, the recording timecodes in the case rows locate the Program moment.
+
+Run the model-driven workflow from [the demo plan](DEMO.md) separately. The evaluation runner holds the tool proposal fixed so that model selection can be compared independently from the AgntID outcome.
 
 ## Fixture and run setup
 
