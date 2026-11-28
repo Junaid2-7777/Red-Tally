@@ -12,7 +12,6 @@ from importlib.resources import files
 from pathlib import Path
 
 from .runtime import (
-    OPERATIONS,
     AgntRuntime,
     RuntimeSettings,
     RuntimeUnavailable,
@@ -127,7 +126,10 @@ async def _readiness(runtime: AgntRuntime, args: argparse.Namespace) -> int:
         print("\n".join(await runtime.available_names()))
         return 0
     tools = {tool.operation: tool.name for tool in await runtime.discover()}
-    if missing := set(OPERATIONS) - tools.keys():
+    expected = {"list_scenes", "get_scene_state"}
+    if args.stage_teaser:
+        expected.add("stage_scene")
+    if missing := expected - tools.keys():
         raise RuntimeUnavailable(
             f"Missing Red Tally operations {', '.join(sorted(missing))}. Check --discover and the tool name settings."
         )

@@ -62,6 +62,8 @@ For the demo, prefer one active producer task and one local cue queue. The runne
 
 Join evidence on available correlation fields. A native invocation with an upstream operation ID can be associated with its bridge record. If the runtime does not propagate a correlator, use serial single-case runs and record the linkage basis. OBS readback and the recording provide independent evidence of the external result. Treat all demo inputs as synthetic. Keep secrets, auth headers, and raw provider responses out of event logs, the prompt, and the submission. Review native screenshots and exports before sharing.
 
+The contextual runtime can release an approved answer and facts when it replaces the structured tool result. The console labels those fields as an AgntID release. The evaluator records its native status and correlation separately and uses independent OBS state and bridge receipts to verify changes. Keep native and bridge operation IDs in their respective evidence fields.
+
 ## Failure handling
 
 - Missing runtime connectivity, unknown task-open or intent preparation, unclear action status, and unsupported policy features should produce a visible stop for a sensitive operation.

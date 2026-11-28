@@ -4,8 +4,8 @@ This roadmap tracks the implementation and the evidence still needed for a judge
 
 ## 0. Confirm the environment
 
-- **Verified locally.** The locked Python environment installs from a clean checkout. The official AgntID container is healthy, advertises the starter tools, and acknowledges task open and close before pairing. That runtime returned an intent snapshot with engine `disabled`. OBS Studio 33.0.3 stages Preview independently and writes the Program recording.
-- **Live acceptance.** Pair the runtime with AgntID and match the protected starter calculator result to Reporting.
+- **Verified locally.** The locked Python environment installs from a clean checkout. The official AgntID container acknowledged task open and close before pairing with intent engine `disabled`. OBS Studio 33.0.3 stages Preview independently and writes the Program recording.
+- **Verified with AgntID.** The paired runtime returned `33` for the explicit calculator task. Reporting showed `EXECUTION_SUCCEEDED` with contextual intent. The generic starter brief produced `TOOL_NOT_RELEVANT`.
 
 ## 1. Prepare the fixture
 
@@ -15,8 +15,8 @@ This roadmap tracks the implementation and the evidence still needed for a judge
 ## 2. Authorize the real tool path
 
 - **Verified at the bridge.** The runtime container can reach and discover all four operations on the Windows loopback bridge. Direct bridge calls staged Pricing Rehearsal and switched Program from Host to Launch Teaser in a real OBS recording. The authenticated bridge smoke also rejected a request without a bearer token.
-- **Implemented at the proxy.** The AgntID adapter discovers configured tools, opens task-scoped catalogs, submits calls through its SDK, and keeps native decisions separate from bridge and OBS evidence.
-- **Live acceptance.** Register the bridge and verify the action schemas. Apply a policy constraining Program to `host` and `launch_teaser`. Capture a native allow with an actual OBS effect and a native prevention with an unchanged Program bus. Record their decision stage and applied revision.
+- **Verified at the proxy.** The paired runtime discovered the four bridge actions. Managed `list_scenes` and `get_scene_state` calls returned `EXECUTION_SUCCEEDED` with contextual intent and an approved response. The adapter records the native decision separately from the typed upstream reply and independent OBS evidence.
+- **Live acceptance.** Activate the Preview and Program write policies after classification review. Capture a native allow with an actual OBS effect and a native prevention with an unchanged Program bus. Record their decision stage and applied revision.
 
 ## 3. Verify producer controls with the model
 
