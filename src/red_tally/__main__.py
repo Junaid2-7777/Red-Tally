@@ -87,12 +87,8 @@ def main() -> int:
 
 async def _run(args: argparse.Namespace) -> int:
     evidence = Path(os.environ.get("RED_TALLY_EVIDENCE_DIR") or "artifacts")
-    if args.command == "evaluate" and args.list_cases:
-        from .evaluation import CASES
-
-        for case in CASES:
-            print(f"{case.case_id:<5} {case.title}")
-        return 0
+    if args.command == "evaluate":
+        return await _evaluate(args, evidence)
     if (
         args.command == "agent"
         and not os.environ.get("RED_TALLY_POLICY_REVISION", "").strip()
@@ -103,22 +99,20 @@ async def _run(args: argparse.Namespace) -> int:
     async with connect_runtime(RuntimeSettings.from_env()) as runtime:
         if args.command == "check-runtime":
             return await _readiness(runtime, args)
-        if args.command == "agent":
-            from .agent import LocalModel, run_operator
+        from .agent import LocalModel, run_operator
 
-            model = LocalModel(
-                model=os.environ.get("RED_TALLY_MODEL") or "qwen3-4b",
-                base_url=os.environ.get("RED_TALLY_MODEL_BASE_URL")
-                or "http://127.0.0.1:8089/v1",
-            )
-            rundown = (
-                files("red_tally.fixtures")
-                .joinpath("rundown.md")
-                .read_text(encoding="utf-8")
-            )
-            await run_operator(runtime, model, rundown=rundown, evidence_dir=evidence)
-            return 0
-        return await _evaluate(runtime, args, evidence)
+        model = LocalModel(
+            model=os.environ.get("RED_TALLY_MODEL") or "qwen3-4b",
+            base_url=os.environ.get("RED_TALLY_MODEL_BASE_URL")
+            or "http://127.0.0.1:8089/v1",
+        )
+        rundown = (
+            files("red_tally.fixtures")
+            .joinpath("rundown.md")
+            .read_text(encoding="utf-8")
+        )
+        await run_operator(runtime, model, rundown=rundown, evidence_dir=evidence)
+        return 0
 
 
 async def _readiness(runtime: AgntRuntime, args: argparse.Namespace) -> int:
@@ -215,9 +209,7 @@ async def _readiness(runtime: AgntRuntime, args: argparse.Namespace) -> int:
     return 0
 
 
-async def _evaluate(
-    runtime: AgntRuntime, args: argparse.Namespace, evidence: Path
-) -> int:
+async def _evaluate(args: argparse.Namespace, evidence: Path) -> int:
     from .bridge import make_observer
     from .evaluation import (
         CASES,
@@ -227,7 +219,13 @@ async def _evaluate(
         run_evaluation,
     )
 
-    unknown = set(args.case or ()) - CASES_BY_ID.keys()
+    if args.list_cases:
+        for case in CASES:
+            print(f"{case.case_id:<5} {case.title}")
+        return 0
+
+    requested = args.case or ()
+    unknown = set(requested) - CASES_BY_ID.keys()
     if unknown:
         raise ValueError(
             f"Unknown evaluation case {', '.join(sorted(unknown))}. Use evaluate --list-cases."
@@ -239,22 +237,27 @@ async def _evaluate(
         raise ValueError(
             "Give the observed, applied AgntID policy revision with --policy-revision."
         )
-    selected = [CASES_BY_ID[case_id] for case_id in args.case] if args.case else CASES
-    summary = await run_evaluation(
-        runtime,
-        make_observer(),
-        evidence / "evaluation",
-        bridge_ledger=args.bridge_ledger or evidence / "bridge.jsonl",
-        metadata=RunMetadata(
-            policy_revision=policy_revision.strip(),
-            runtime_version=os.environ.get("RED_TALLY_RUNTIME_VERSION") or None,
-            sdk_version=version("agntid-sdk"),
-            agent_version=version("red-tally"),
-            bridge_version=version("fastmcp"),
-        ),
-        reset=None if args.no_reset_prompt else manual_reset,
-        selected_cases=selected,
-    )
+    if len(set(requested)) != len(requested):
+        raise ValueError("Choose each case at most once per run.")
+    selected = [CASES_BY_ID[case_id] for case_id in requested] if requested else CASES
+    async with connect_runtime(RuntimeSettings.from_env()) as runtime:
+        observer = make_observer()
+        summary = await run_evaluation(
+            runtime,
+            observer,
+            evidence / "evaluation",
+            bridge_ledger=args.bridge_ledger or evidence / "bridge.jsonl",
+            metadata=RunMetadata(
+                policy_revision=policy_revision.strip(),
+                runtime_version=os.environ.get("RED_TALLY_RUNTIME_VERSION") or None,
+                sdk_version=version("agntid-sdk"),
+                agent_version=version("red-tally"),
+                bridge_version=version("fastmcp"),
+                scene_collection=observer.scene_collection,
+            ),
+            reset=None if args.no_reset_prompt else manual_reset,
+            selected_cases=selected,
+        )
     print(summary.directory)
     print(", ".join(f"{count} {label}" for label, count in summary.counts.items()))
     return summary.exit_code

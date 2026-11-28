@@ -254,6 +254,11 @@ class OBSObserver:
     def __init__(self, config: OBSConfig):
         self._config = config
 
+    @property
+    def scene_collection(self) -> str:
+        """Name of the fixture collection this observer verifies."""
+        return self._config.scene_map.collection
+
     async def get_scene_state(self) -> dict[str, Any]:
         async with OBSConnection.open(self._config) as connection:
             fixture = await match_fixture(connection, self._config.scene_map)
