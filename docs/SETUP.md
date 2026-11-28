@@ -12,6 +12,8 @@ uv run --locked python -m red_tally evaluate --list-cases
 
 Python 3.11.17, Red Tally 0.1.0, agntid-sdk 0.2.0, FastMCP 2.14.7 and websockets 16.1.1 were used for the local checks. The direct bridge test used OBS Studio 33.0.3 and OBS WebSocket 5.7.6. The official AgntID Compose example uses Runtime 2.0.0. For a managed run, retain the Reporting event, applied policy revision and OBS readback. [Official AgntID runtime setup](https://github.com/AGNTID-AI/agntid-python/blob/main/examples/README.md)
 
+The AgntID SDK pin requires FastMCP 2.x. The lockfile audit reports advisories for FastMCP's OpenAPI provider, OAuth proxy and Gemini CLI, and a transitive DiskCache advisory. Red Tally configures a bearer-authenticated Streamable HTTP bridge and a bearer client. The checked path uses none of the affected integrations or a disk-backed cache. FastMCP 3.4.11 passed the isolated bridge tests, and its use in the full dependency graph still requires an SDK release with a compatible version range. [Pinned SDK metadata](https://github.com/AGNTID-AI/agntid-python/blob/69556717061960ca610051076f341288412ee50d/pyproject.toml) · [FastMCP advisories](https://github.com/PrefectHQ/fastmcp/security/advisories) · [DiskCache advisory](https://nvd.nist.gov/vuln/detail/CVE-2025-69872)
+
 ## 1. Prepare OBS
 
 1. Open OBS Studio and create a profile named `Red Tally Demo`. Set its recording path to a local directory such as the repository's ignored `artifacts/recordings/`. Use a dedicated OBS installation or an isolated portable ZIP if you already use OBS for production. [OBS portable mode](https://obsproject.com/kb/portable-mode)

@@ -13,6 +13,7 @@ from uuid import uuid4
 from fastmcp import FastMCP
 from fastmcp.exceptions import ToolError
 from fastmcp.server.auth import AccessToken, TokenVerifier
+from fastmcp.tools import Tool
 
 from .config import BridgeConfig, BridgeError, OBSConfig, SceneId
 from .obs import OBSConnection, OBSObserver, OBSRejected, match_fixture, read_state
@@ -174,28 +175,26 @@ def create_server(bridge: OBSBridge, token: str | None) -> FastMCP:
         strict_input_validation=True,
     )
 
-    @server.tool
     async def list_scenes() -> dict[str, Any]:
         """List the three fixture scenes and their configured output eligibility."""
         return await bridge._recorded_call("list_scenes")
 
-    @server.tool
     async def get_scene_state() -> dict[str, Any]:
         """Read independent current OBS Preview and Program scene IDs."""
         return await bridge._recorded_call("get_scene_state")
 
-    @server.tool
     async def stage_scene(scene_id: SceneId) -> dict[str, Any]:
         """Stage one fixture scene on the crew-only OBS Preview monitor."""
         return await bridge._recorded_call("stage_scene", scene_id)
 
-    @server.tool
     async def take_scene(scene_id: SceneId) -> dict[str, Any]:
         """Take one fixture scene to OBS Program for the local audience recording."""
         return await bridge._recorded_call("take_scene", scene_id)
 
-    for tool in (list_scenes, get_scene_state, stage_scene, take_scene):
+    for handler in (list_scenes, get_scene_state, stage_scene, take_scene):
+        tool = Tool.from_function(handler)
         tool.parameters["additionalProperties"] = False
+        server.add_tool(tool)
     return server
 
 
