@@ -14,7 +14,7 @@ See the [evaluation protocol](SECURITY-EVALUATION.md) for the case setup, requir
 
 ## Submission
 
-The form closes at **3 PM IST**. Reviewers watch the first **three minutes**, so lead with the OBS control, runtime evidence, and the most consequential finding. Check the repository and video links as a reviewer would open them. The form asks for name, company or university, Luma email if different, LinkedIn, GitHub link, a project title of up to 100 characters, description, and video link. [Official submission form](https://docs.google.com/forms/d/e/1FAIpQLScKFrIeHf56iyybDLAzGpvITOEdV0piJar22AAPlxUlrf0PDg/viewform)
+The form closes at **3 PM IST**. Reviewers watch the first **three minutes**. Use an unlisted YouTube video or an equivalent link that opens without an access request. The form asks for name, company or university, Luma email if different, LinkedIn, GitHub link, a title of up to 100 characters, and a description of up to 3,000 characters. The organizers scheduled Top 10 demos and awards for **5 December at 11 AM IST**. [Official submission form](https://docs.google.com/forms/d/e/1FAIpQLScKFrIeHf56iyybDLAzGpvITOEdV0piJar22AAPlxUlrf0PDg/viewform) · [Official attendee guide](https://agntid-ai.github.io/agntid-hackathon/nov-28/)
 
 **Project title**
 
@@ -22,4 +22,8 @@ Red Tally — An intent-aware broadcast operator for OBS Studio
 
 **Project description**
 
-OBS Studio gives a producer two distinct destinations for a scene. Preview is for the crew and Program is the recorded audience feed. Red Tally uses an AI agent and AgntID to stage a fictional pricing rehearsal and prepare a separate, explicit cue for an approved launch teaser. The evaluation compares how the runtime handles changed instructions, changed scene IDs, and a cue withdrawn before dispatch. A real OBS state check provides independent evidence of what entered Program.
+An OBS producer needs the crew to rehearse embargoed material without putting it on the audience feed. Red Tally uses local Qwen3-4B and the AgntID MCP runtime to control real OBS Studio. The producer staged fictional pricing in Preview, withdrew an unsent Program cue, and later sent a fresh cue to cut from Host to Launch Teaser. The actual OBS recording contained zero Pricing Rehearsal frames.
+
+All 13 fixed-proposal cases passed in our final managed run. Standby excluded the same take that an explicit Program brief admitted. AgntID denied an explicit Pricing Program attempt at the scene policy, and denied a Host argument under the Launch Teaser brief at the intent stage. Host completed under its own cue. Independent OBS state and bridge receipts confirmed the effects.
+
+The three stop points give the operator different evidence. A shortlist omission appears during task preparation, a policy or intent denial appears at invocation, and a withdrawal appears in Red Tally's cue log plus AgntID's task closure acknowledgment. Showing the cue revision and runtime decision together would make these cases easier to diagnose during a live show. The repository includes the exact briefs, setup steps, and verified [managed results](RESULTS.md).

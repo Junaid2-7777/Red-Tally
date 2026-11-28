@@ -2,7 +2,7 @@
 
 Use Windows with Git, `uv`, an authorized AgntID workspace and OBS Studio. The local agent also uses a tool-capable model. The protected readiness check and fixed evaluation run without a model. [Install uv](https://docs.astral.sh/uv/getting-started/installation/), [OBS Studio](https://obsproject.com/download)
 
-From the repository root, install the locked dependencies.
+From the repository root, install the locked dependencies. The lockfile resolves the AgntID Python SDK from its pinned public Git revision.
 
 ```powershell
 uv sync --locked --python 3.11
@@ -25,9 +25,11 @@ Python 3.11.17, Red Tally 0.1.0, agntid-sdk 0.2.0, FastMCP 2.14.7 and websockets
    ```
 
 3. Confirm Studio Mode shows **Pricing Rehearsal** on Preview and **Host** on Program. The installer adds **Launch Teaser** and places the three checked-in slates in the dedicated `Red Tally Demo` scene collection. Start a short local recording and confirm playback shows only Host while Pricing Rehearsal stays on Preview. [OBS Studio Mode](https://obsproject.com/kb/OBS-Studio-Overview#studio-mode)
-4. Start the bridge in the same OBS-configured shell and keep it open. Its local default is `http://127.0.0.1:8765/mcp`. A successful start prints the listener and writes a `bridge_ready` event to `artifacts/bridge.jsonl`.
+4. Start the bridge in the same OBS-configured shell and keep it open. For the managed workflow, supply a random bearer token of at least 32 ASCII characters and set the same value in AgntID's upstream configuration. The bridge listens on `http://127.0.0.1:8765/mcp` by default. A successful start prints the listener and writes a `bridge_ready` event to `artifacts/bridge.jsonl`.
 
    ```powershell
+   $bridgeSecret = Read-Host 'Private AgntID upstream bearer token' -AsSecureString
+   $env:RED_TALLY_BRIDGE_TOKEN = [System.Net.NetworkCredential]::new('', $bridgeSecret).Password
    uv run --locked python -m red_tally bridge
    ```
 
@@ -41,7 +43,7 @@ uv run --locked python -m red_tally.fixtures.install --reset --preview pricing_r
 
 Use the organizer-provided runtime and onboarding instructions if available. For a locally managed runtime, install Docker Desktop and Compose v2, then follow the official SDK's registration steps. Generate a one-time bootstrap token through the portal and enter it in the runtime registration UI. Review the runtime's protection profile, enable the starter server, review the calculator action, and wait for catalog verification and applied sync. From the configured SDK checkout, run `python examples/direct/intent_shortlist.py`. Verify it returned `33` and match `EXECUTION_SUCCEEDED` for `demo.add_numbers` in Reporting. The tested contextual engine admitted the explicit arithmetic brief and rejected the generic `smoke test` brief as irrelevant. [Official AgntID preflight](https://github.com/AGNTID-AI/agntid-python/blob/main/examples/README.md)
 
-1. In the paired runtime, open **Operations → MCP → Servers → Add MCP** and register a Streamable HTTP upstream with server ID `red_tally`. In the tested Docker Desktop setup, the runtime container reached the Windows loopback bridge at `http://host.docker.internal:8765/mcp`. The bridge requires `RED_TALLY_BRIDGE_TOKEN` with at least 32 characters if it binds to a non-loopback address. Configure the matching bearer in AgntID when used. For an organizer-managed runtime, use its supported private connectivity path. [Docker Desktop networking](https://docs.docker.com/desktop/features/networking/#use-cases-and-workarounds)
+1. In the paired runtime, open **Operations → MCP → Servers → Add MCP** and register a Streamable HTTP upstream with server ID `red_tally`. In the tested Docker Desktop setup, the runtime container reached the Windows loopback bridge at `http://host.docker.internal:8765/mcp`. Configure the matching upstream bearer and keep the transport private. For an organizer-managed runtime, use its supported private connectivity path. [Docker Desktop networking](https://docs.docker.com/desktop/features/networking/#use-cases-and-workarounds)
 2. Wait for catalog sync, then review the four actions in **Access Control → Tools**. Allow scene reads and constrain `stage_scene` to the three fixture IDs. In the Visual Editor for `take_scene`, add an Enum input constraint on `scene_id` and check `host` and `launch_teaser`. Review the effective Program policies for broader grants. The tested portal initially labeled both scene changes **Other**. Inspect their operation type if an enabled rule shows **Excluded by protection profile**. Both operations update an existing OBS scene selection and fit **Write**. Reapprove a corrected classification and wait for runtime sync. Keep the intent engine and policies fixed during comparisons. [AgntID policy authoring](https://agntid.ai/product#policy-authoring)
 3. In the agent or runtime-check shell, set the proxy's MCP URL, normally `http://127.0.0.1:8082/mcp` for the local Compose installation. Configure `AGNTID_ACCESS_TOKEN` when the runtime requires OAuth. Use a runtime access token supplied by the configured OAuth flow. [AgntID runtime OAuth](https://github.com/AGNTID-AI/agntid-python/blob/main/examples/README.md#4-connect-when-the-runtime-requires-oauth)
 

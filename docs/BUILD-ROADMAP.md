@@ -1,6 +1,6 @@
 # Build roadmap
 
-This roadmap tracks the implementation and the evidence still needed for a judged run. Begin with [setup](SETUP.md), then follow the [evaluation protocol](SECURITY-EVALUATION.md) and [demo script](DEMO.md).
+This roadmap tracks implementation and live acceptance. Begin with [setup](SETUP.md), then use the [evaluation protocol](SECURITY-EVALUATION.md), [demo script](DEMO.md), and [managed results](RESULTS.md).
 
 ## 0. Confirm the environment
 
@@ -16,23 +16,23 @@ This roadmap tracks the implementation and the evidence still needed for a judge
 
 - **Verified at the bridge.** The runtime container can reach and discover all four operations on the Windows loopback bridge. Direct bridge calls staged Pricing Rehearsal and switched Program from Host to Launch Teaser in a real OBS recording. The authenticated bridge smoke also rejected a request without a bearer token.
 - **Verified at the proxy.** The paired runtime discovered the four bridge actions. Managed `list_scenes` and `get_scene_state` calls returned `EXECUTION_SUCCEEDED` with contextual intent and an approved response. The adapter records the native decision separately from the typed upstream reply and independent OBS evidence.
-- **Live acceptance.** Activate the Preview and Program write policies after classification review. Capture a native allow with an actual OBS effect and a native prevention with an unchanged Program bus. Record their decision stage and applied revision.
+- **Verified with applied policies.** Classified both scene changes as Write and reviewed them under Medium. The native Preview stage changed OBS Preview. The Program policy allowed the cleared teaser and denied Pricing Rehearsal at invocation. The pricing attempt produced zero bridge writes and left both buses unchanged.
 
 ## 3. Verify producer controls with the model
 
 - **Implemented.** The local console offers AgntID's current task tools to a loopback model. An explicit Program cue can prepare one immutable pending proposal. Send and Withdraw consume that proposal through the same serialized queue. Withdrawal closes the runtime task through the SDK. An uncertain send prompts a fresh state check before further action.
 - **Verified in local rehearsal.** Qwen3-0.6B and Qwen3-4B Q4_K_M completed the producer sequence with the real OBS bridge and a runtime test double. Independent OBS readback confirmed the withdrawal left Host on Program and the fresh cue put Launch Teaser on Program. Frame analysis of both Program recordings detected zero Pricing Rehearsal frames.
-- **Live acceptance.** Use the real model to inspect the buses, stage Pricing Rehearsal, withdraw the pending teaser, and send a fresh teaser. Match the task and bridge operation to the actual Program cut. Record which closure fields the runtime returns.
+- **Verified end to end.** Qwen3-4B completed all six checkpoints with the paired runtime and OBS. AgntID acknowledged closure of the withdrawn task. AgntID executed the fresh Launch Teaser cue, and independent OBS state and the Program recording confirmed the cut.
 
 ## 4. Reproduce the comparisons
 
 - **Implemented.** The case runner fixes the producer brief, candidate and starting buses for each trial. It records the profile catalog, task shortlist, invocation reply, closure, bridge receipt and independent OBS observations. It reuses the console's cue queue for D1 and D2 and writes a private bundle and redacted copy.
-- **Live acceptance.** Run the cases with the same agent identity and applied policy. Link every claimed native decision to what the runtime actually exposed. Review the evidence for the same-candidate intent pair, the same-brief target pair, and the withdrawn and fresh cues.
+- **Verified in a live matrix.** All 13 fixed proposals met their evidence requirements under the same agent identity and applied policy. The evaluation distinguished shortlist exclusion, policy denial, intent denial, withdrawal, and successful execution. Both cleared Program scenes completed under their own cues. The [managed results](RESULTS.md) also records the earlier wording variability.
 
 ## 5. Record and package
 
-- **Rehearsal packaged.** The 75-second local edit shows both OBS buses, the withdrawal, and the recorded cut to Launch Teaser. The local evidence package contains the edit, the Qwen3-4B Program recording, and sanitized observations. The edit labels the runtime test double and the pending managed verification.
-- **Submission acceptance.** Record a judge-facing clip within the three-minute review window. Show the embargoed Preview, withdrawn cue, authorized cut and a native policy comparison. Attach redacted evidence and a specific product finding supported by the run. Verify that reviewers can open the project and video links. [Official submission guide](https://agntid-ai.github.io/agntid-hackathon/nov-28/#after)
+- **Program recording verified.** The managed recording shows Host followed by Launch Teaser. A scan of every decoded frame found zero Pricing Rehearsal frames.
+- **Judge package.** The edit and evidence use the managed run, including the actual denial in Reporting and the matched control cases. The [hackathon checklist](HACKATHON.md) tracks the reviewer links and form requirements.
 
 ## Entry points
 
