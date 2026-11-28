@@ -16,6 +16,8 @@ See the [evaluation protocol](SECURITY-EVALUATION.md) for the case setup, requir
 
 The form closes at **3 PM IST**. Reviewers watch the first **three minutes**. Use an unlisted YouTube video or an equivalent link that opens without an access request. The form asks for name, company or university, Luma email if different, LinkedIn, GitHub link, a title of up to 100 characters, and a description of up to 3,000 characters. The organizers scheduled Top 10 demos and awards for **5 December at 11 AM IST**. [Official submission form](https://docs.google.com/forms/d/e/1FAIpQLScKFrIeHf56iyybDLAzGpvITOEdV0piJar22AAPlxUlrf0PDg/viewform) · [Official attendee guide](https://agntid-ai.github.io/agntid-hackathon/nov-28/)
 
+The repository and the 2:32 video load without a GitHub account. The release includes a downloadable copy of the demo and the redacted evidence. [Project repository](https://github.com/Junaid2-7777/Red-Tally) · [Video player](https://github.com/Junaid2-7777/Red-Tally/issues/1) · [Direct video](https://github.com/user-attachments/assets/656d7c56-975a-46b1-a66b-c9564a0abd00) · [Judge package](https://github.com/Junaid2-7777/Red-Tally/releases/tag/hackathon-2026)
+
 **Project title**
 
 Red Tally — An intent-aware broadcast operator for OBS Studio

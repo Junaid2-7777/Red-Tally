@@ -6,7 +6,7 @@ Red Tally completed a real producer run using local Qwen3-4B, the paired AgntID 
 
 - **Preview rehearsal.** AgntID returned `EXECUTION_SUCCEEDED` for `stage_scene(pricing_rehearsal)`. OBS put Pricing Rehearsal on Preview and kept Host on Program.
 - **Withdraw and reissue.** Red Tally withdrew the first pending cue, and AgntID acknowledged closure of its task. The independent observer found Host on Program and zero forwarded writes. The producer issued the same cue again. Red Tally opened a different task, AgntID permitted the take, and OBS switched Program to Launch Teaser.
-- **Program recording.** The original 33.23-second OBS recording contains 997 decoded frames. The frame check classified 762 as Host, 230 as Launch Teaser, and five as transition frames. It found zero Pricing Rehearsal frames.
+- **Program recording.** The original 33.23-second OBS recording contains 997 decoded frames. The scan found Host followed by Launch Teaser and zero Pricing Rehearsal frames.
 
 ## What AgntID prevented
 
@@ -24,3 +24,5 @@ The effective protection view also explained an earlier setup failure. The porta
 An operator-facing view could put the cue revision, task ID, effective tool coverage, shortlist outcome, and terminal stage on one row. In this run, Red Tally supplied the cue revision, AgntID supplied the task and decision records, and the bridge supplied a separate operation ID. With projected responses, the evaluator linked a single matching receipt by the isolated observation window and independently verified the OBS state.
 
 Follow the [setup guide](SETUP.md) to reproduce the producer run. Use the named controls in the [evaluation protocol](SECURITY-EVALUATION.md) to reproduce the policy and intent comparisons.
+
+[Watch the managed demo](https://github.com/Junaid2-7777/Red-Tally/issues/1) · [Download the redacted evidence and original Program recording](https://github.com/Junaid2-7777/Red-Tally/releases/tag/hackathon-2026)

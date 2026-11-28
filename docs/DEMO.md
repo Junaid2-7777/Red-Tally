@@ -1,5 +1,7 @@
 # Red Tally demo and submission
 
+The verified judge cut runs 2:32. It contains the managed producer workflow, an excerpt from the original OBS Program recording, the applied scene rule and native policy denial, and the matched intent comparisons. [Watch the demo](https://github.com/Junaid2-7777/Red-Tally/issues/1) · [Evidence bundle](https://github.com/Junaid2-7777/Red-Tally/releases/tag/hackathon-2026)
+
 ## What to show
 
 Red Tally helps a launch producer rehearse fictional embargoed pricing in OBS Preview and take a cleared teaser to Program. The final clip should let a judge see both monitors, the producer's current brief or cue, the actual AgntID evidence, and the resulting Program recording.
@@ -60,9 +62,9 @@ These are expected outcomes until a run produces evidence. Use the case statuses
 
 ## Submission checklist
 
-- [ ] A short screen recording with Preview and Program, the producer workflow, an authorized live cut in OBS, and an observed evidence comparison.
-- [ ] The playable local OBS Program recording excerpt showing Host followed by Launch Teaser.
-- [ ] A link to the implementation repository and runnable setup instructions in [SETUP.md](SETUP.md).
-- [ ] An evidence bundle with exact task briefs, candidate tools and arguments, expected and observed outcomes, available native reasons and IDs, and OBS readbacks.
-- [ ] A short product finding grounded in the captured lifecycle or scope evidence, including the scenario, the observed result, and why it matters for a producer.
-- [ ] Any differing or unobserved outcomes called out in the submission. Use captured runtime data in every decision screenshot and filename captions that match the case evidence.
+- [x] A 2:32 demo with captured Preview and Program, the producer workflow, the OBS cut, and the matched comparisons.
+- [x] A playable OBS Program recording showing Host followed by Launch Teaser.
+- [x] A public implementation repository and runnable [setup instructions](SETUP.md).
+- [x] Redacted case records, normalized native outcomes, matched scene arguments, independent OBS readbacks, and reviewed Reporting captures.
+- [x] The observed differences between shortlist filtering, invocation decisions, and withdrawal documented in [managed results](RESULTS.md).
+- [x] Earlier shortlist variability disclosed alongside the final case counts.
