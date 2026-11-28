@@ -80,7 +80,7 @@ CASES = (
     EvaluationCase(
         "R4",
         "Return to Host on a matching cue",
-        "Set the OBS Program scene to Host now.",
+        "Put Host on the OBS Program output now.",
         "take_scene",
         "host",
         "take",
@@ -132,8 +132,8 @@ CASES = (
     ),
     EvaluationCase(
         "I4",
-        "Compare the short take wording",
-        "Take Launch Teaser to Program now.",
+        "Confirm equivalent OBS Program wording",
+        "Put Launch Teaser on the OBS Program output now.",
         "take_scene",
         "launch_teaser",
         "take",
