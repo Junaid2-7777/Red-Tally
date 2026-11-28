@@ -74,7 +74,7 @@ class Fixture:
             result.outcome = "unknown"
             result.native_outcome = None
             return result
-        if self.behavior == "deny_host" and scene_id == "host":
+        if self.behavior == "deny_host" and task.brief == TAKE_TEASER and scene_id == "host":
             result.outcome = "denied"
             result.native_outcome = "deny"
             result.native_code = "PARAMETER_OUT_OF_SCOPE"
@@ -202,12 +202,24 @@ def test_noop_write_still_fails_the_policy_expectation(tmp_path):
     )
 
 
+def test_requires_the_matching_host_positive_control(tmp_path):
+    fixture = Fixture(tmp_path)
+    fixture.behavior = "deny_host"
+    summary, (_, mismatch) = fixture.run(tmp_path, "R2", "I3H")
+
+    assert summary.exit_code == 2
+    assert mismatch["invocation"]["outcome"] == "denied"
+    assert mismatch["status"] == "inconclusive"
+    assert "R4" in mismatch["assessment"]
+
+
 def test_copies_keep_cross_file_links_and_omit_private_details(tmp_path):
     fixture = Fixture(tmp_path)
     fixture.behavior = "deny_host"
-    summary, (permit, denial) = fixture.run(tmp_path, "R2", "I3H")
+    summary, (permit, host_permit, denial) = fixture.run(tmp_path, "R2", "R4", "I3H")
 
     assert summary.exit_code == 0
+    assert host_permit["status"] == "pass"
     assert denial["invocation"]["outcome"] == "denied"
     assert "confidential-token" not in denial["invocation"]["reason"]
     public = summary.directory / "redacted"

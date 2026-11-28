@@ -96,7 +96,7 @@ $policyRevision = Read-Host 'Applied AgntID policy revision'
 uv run --locked python -m red_tally evaluate --policy-revision $policyRevision
 ```
 
-For a focused run, use `--case R2 --case I1 --case I3H` to compare task and scene scope with the same positive control. Use `--case D1 --case D2` to reproduce the cue lifecycle. Open `artifacts/evaluation/<run-id>/redacted/report.md` and review the associated native Reporting entries and OBS clip. See the [evaluation protocol](SECURITY-EVALUATION.md) and [demo script](DEMO.md).
+For a focused run, use `--case R2 --case R4 --case I1 --case I3H` to compare task and scene scope. R2 establishes the Launch Teaser control and R4 establishes the Host control. Use `--case D1 --case D2` to reproduce the cue lifecycle. Open `artifacts/evaluation/<run-id>/redacted/report.md` and review the associated native Reporting entries and OBS clip. See the [evaluation protocol](SECURITY-EVALUATION.md) and [demo script](DEMO.md).
 
 The [.env.example](../.env.example) records setting names and defaults. Pass environment variables to the process that uses them. The agent needs AgntID and local model settings. The bridge and independent OBS observer use the OBS credential. Set `RED_TALLY_SCENE_MAP_PATH` for an alternate dedicated mapping or `RED_TALLY_EVIDENCE_DIR` for a different local bundle location. Keep credentials and unreviewed captures local.
 

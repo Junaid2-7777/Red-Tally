@@ -126,16 +126,15 @@ def assess(
             decision = f"The invocation returned {outcome} through AgntID."
         else:
             return "inconclusive", "The native path supplied no classified prevention."
-        controls = [
-            control
-            for control in case.control_cases
-            if previous.get(control, {}).get("expectation") in {"stage", "take"}
-            and previous[control]["status"] == "pass"
+        missing_controls = [
+            control for control in case.control_cases
+            if previous.get(control, {}).get("status") != "pass"
         ]
-        if not controls:
+        if missing_controls:
+            controls = ", ".join(missing_controls)
             return (
                 "inconclusive",
-                f"{decision} Run its named positive control for comparison.",
+                f"{decision} Required control without a pass: {controls}.",
             )
         return (
             "pass",
