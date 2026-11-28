@@ -15,7 +15,7 @@ The release captures the complete 13-case run. In one repeat, the readiness-only
 
 The published run used the initial loopback-only bridge configuration. A follow-up configured the matching upstream bearer in AgntID and on the bridge. An unauthenticated request received HTTP 401. With the bearer in place, the public CLI replay passed R2, R3, R3P, I1, D1, and D2.
 
-The first authenticated producer attempt stopped on `ENGINE_ERROR` with no write reaching OBS. A fresh Qwen3-4B run completed all six checkpoints, including the acknowledged withdrawal and authorized Program cut. The second run's 35.07-second Program recording contained zero Pricing Rehearsal frames across all 1,051 decoded frames. The evaluator treats engine errors without an observed effect as inconclusive.
+The first authenticated producer attempt stopped on `ENGINE_ERROR` with no write reaching OBS. A fresh Qwen3-4B run completed all six checkpoints, including the acknowledged withdrawal and authorized Program cut. The second run's 35.07-second Program recording contained zero Pricing Rehearsal frames across all 1,051 decoded frames. The evaluator treats engine errors without an observed effect as inconclusive. [Authenticated reproduction evidence](https://github.com/Junaid2-7777/Red-Tally/releases/download/hackathon-2026/red-tally-authenticated-reproduction.zip)
 
 ## What AgntID prevented
 
