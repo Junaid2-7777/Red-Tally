@@ -31,22 +31,34 @@ async def install(config: OBSConfig, preview: str, *, reset_only: bool) -> dict:
         if not reset_only:
             await _prepare_collection(obs, config)
         fixture = await match_fixture(obs, config.scene_map)
-        await obs.request("SetCurrentPreviewScene", fixture.scenes[preview].target())
-        await obs.request("SetCurrentProgramScene", fixture.scenes["host"].target())
-
-        deadline = asyncio.get_running_loop().time() + 3
-        while True:
-            state = await read_state(obs, fixture)
-            if (
-                state["program_scene_id"] == "host"
-                and state["preview_scene_id"] == preview
-            ):
-                return state
-            if asyncio.get_running_loop().time() >= deadline:
-                raise BridgeError(
-                    "The OBS fixture did not settle on the expected baseline."
+        state = await read_state(obs, fixture)
+        # Program can move Preview during a Studio Mode transition, so settle it first.
+        for bus, target in (("Program", "host"), ("Preview", preview)):
+            field = f"{bus.lower()}_scene_id"
+            if state[field] != target:
+                await obs.request(
+                    f"SetCurrent{bus}Scene", fixture.scenes[target].target()
                 )
-            await asyncio.sleep(0.1)
+            deadline = asyncio.get_running_loop().time() + 3
+            while True:
+                transition_finished = (
+                    bus == "Preview"
+                    or (await obs.request("GetCurrentSceneTransitionCursor")).get(
+                        "transitionCursor"
+                    )
+                    == 1.0
+                )
+                state = await read_state(obs, fixture)
+                if transition_finished and state[field] == target:
+                    break
+                if asyncio.get_running_loop().time() >= deadline:
+                    raise BridgeError(
+                        f"The OBS fixture did not settle on {target} in {bus}."
+                    )
+                await asyncio.sleep(0.1)
+        if state["program_scene_id"] != "host":
+            raise BridgeError("OBS Program moved away from Host during fixture reset.")
+        return state
 
 
 async def _prepare_collection(obs: OBSConnection, config: OBSConfig) -> None:

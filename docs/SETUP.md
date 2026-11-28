@@ -10,7 +10,7 @@ uv run --locked pytest
 uv run --locked python -m red_tally evaluate --list-cases
 ```
 
-Python 3.11.17, Red Tally 0.1.0, agntid-sdk 0.2.0, FastMCP 2.14.7 and websockets 16.1.1 were used for the local checks. The official AgntID Compose example uses Runtime 2.0.0. The live acceptance checks need their own Reporting event, applied policy revision and OBS readback. [Official AgntID runtime setup](https://github.com/AGNTID-AI/agntid-python/blob/main/examples/README.md)
+Python 3.11.17, Red Tally 0.1.0, agntid-sdk 0.2.0, FastMCP 2.14.7 and websockets 16.1.1 were used for the local checks. The direct bridge test used OBS Studio 33.0.3 and OBS WebSocket 5.7.6. The official AgntID Compose example uses Runtime 2.0.0. For a managed run, retain the Reporting event, applied policy revision and OBS readback. [Official AgntID runtime setup](https://github.com/AGNTID-AI/agntid-python/blob/main/examples/README.md)
 
 ## 1. Prepare OBS
 

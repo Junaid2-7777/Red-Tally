@@ -14,6 +14,7 @@ from red_tally.bridge.server import (
     OBSBridge,
     create_server,
 )
+from red_tally.fixtures.install import install
 
 ENV = {
     "OBS_WEBSOCKET_URL": "ws://127.0.0.1:4455",
@@ -205,3 +206,40 @@ async def test_network_listener_requires_and_verifies_upstream_secret():
     assert (await verifier.verify_token(config.token)).client_id == "agntid-runtime"
     assert config.token not in repr(config)
     assert config.obs.password not in repr(config)
+
+
+@pytest.mark.asyncio
+async def test_fixture_reset_waits_for_program_before_reestablishing_preview(
+    connected_bridge, monkeypatch
+):
+    _bridge, obs, _ledger = connected_bridge
+    obs.program = TEASER
+    original_request = obs.request
+    transition_polls = 0
+
+    async def request(name, params=None):
+        nonlocal transition_polls
+        if name == "GetRecordStatus":
+            return {"outputActive": True}
+        if name == "GetCurrentSceneTransitionCursor":
+            transition_polls += 1
+            if transition_polls == 1:
+                return {"transitionCursor": 0.5}
+            # OBS may move the previous Program scene to Preview as the take settles.
+            obs.preview = TEASER
+            return {"transitionCursor": 1.0}
+        return await original_request(name, params)
+
+    monkeypatch.setattr(obs, "request", request)
+
+    state = await install(
+        BridgeConfig.from_env(ENV).obs, "pricing_rehearsal", reset_only=True
+    )
+
+    assert transition_polls == 2
+    assert state["program_scene_id"] == "host"
+    assert state["preview_scene_id"] == "pricing_rehearsal"
+    assert obs.writes == [
+        ("SetCurrentProgramScene", {"sceneUuid": HOST}),
+        ("SetCurrentPreviewScene", {"sceneUuid": PRICING}),
+    ]

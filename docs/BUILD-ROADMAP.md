@@ -4,17 +4,18 @@ This roadmap tracks the implementation and the evidence still needed for a judge
 
 ## 0. Confirm the environment
 
-- **Verified locally.** The locked Python environment installs and the model-free CLI loads. The setup guide records the dependency versions.
-- **Live acceptance.** Match the official starter calculator result to AgntID Reporting. Verify the dedicated OBS collection can stage Preview independently and write a local Program recording.
+- **Verified locally.** The locked Python environment installs from a clean checkout. The official AgntID container is healthy and advertises the starter tools. OBS Studio 33.0.3 stages Preview independently and writes the Program recording.
+- **Live acceptance.** Pair the runtime with AgntID and match the protected starter calculator result to Reporting.
 
 ## 1. Prepare the fixture
 
 - **Implemented.** The fixture installer creates the dedicated OBS collection and loads three slates from the repository. It checks Studio Mode and maps scene IDs to their exact names and available UUIDs. The reset path puts Host back on Program. The bundled rundown describes the fictional cues.
-- **Live acceptance.** Confirm the three scenes in OBS, read back the baseline, and inspect a recording with Pricing Rehearsal in Preview and Host in Program.
+- **Verified in OBS.** Installed the three-scene fixture, staged Pricing Rehearsal with Host on Program, and reset Studio Mode to the verified baseline after recording.
 
 ## 2. Authorize the real tool path
 
-- **Implemented.** The FastMCP bridge exposes four typed operations and records receipt and execution independently. The AgntID adapter discovers configured tools, opens task-scoped catalogs and submits calls through its SDK. Model-free readiness checks exercise scene reads and the protected Launch Teaser Preview operation.
+- **Verified at the bridge.** The runtime container can reach and discover all four operations on the Windows loopback bridge. Direct bridge calls staged Pricing Rehearsal and switched Program from Host to Launch Teaser in a real OBS recording. The authenticated bridge smoke also rejected a request without a bearer token.
+- **Implemented at the proxy.** The AgntID adapter discovers configured tools, opens task-scoped catalogs, submits calls through its SDK, and keeps native decisions separate from bridge and OBS evidence.
 - **Live acceptance.** Register the bridge and verify the action schemas. Apply a policy constraining Program to `host` and `launch_teaser`. Capture a native allow with an actual OBS effect and a native prevention with an unchanged Program bus. Record their decision stage and applied revision.
 
 ## 3. Verify producer controls with the model
