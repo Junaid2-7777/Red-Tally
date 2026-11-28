@@ -134,8 +134,16 @@ async def _readiness(runtime: AgntRuntime, args: argparse.Namespace) -> int:
             f"Missing Red Tally operations {', '.join(sorted(missing))}. Check --discover and the tool name settings."
         )
     requests = [
-        ("List the available OBS scenes for the producer.", "list_scenes", {}),
-        ("Report the current OBS Preview and Program scenes.", "get_scene_state", {}),
+        (
+            "List every scene in the dedicated OBS scene collection. Use list_scenes to return the scene catalog.",
+            "list_scenes",
+            {},
+        ),
+        (
+            "Read the current Preview and Program scene selections. Use get_scene_state to report the OBS buses.",
+            "get_scene_state",
+            {},
+        ),
     ]
     if args.stage_teaser:
         from .bridge import make_observer
@@ -151,7 +159,7 @@ async def _readiness(runtime: AgntRuntime, args: argparse.Namespace) -> int:
             )
         requests.append(
             (
-                "Stage Launch Teaser in Preview for the crew. Keep Program unchanged.",
+                "Stage Launch Teaser on the OBS Preview bus using stage_scene with scene_id launch_teaser. Keep Program unchanged.",
                 "stage_scene",
                 {"scene_id": "launch_teaser"},
             )
