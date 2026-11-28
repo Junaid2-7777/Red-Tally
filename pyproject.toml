@@ -1,0 +1,33 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "red-tally"
+version = "0.1.0"
+description = "An AgntID-protected production assistant for OBS Studio"
+requires-python = ">=3.11"
+readme = "docs/README.md"
+license = "MIT"
+dependencies = [
+    "agntid-sdk==0.2.0",
+    "fastmcp>=2.14,<3",
+    "httpx>=0.28,<1",
+    "rich>=13.9,<15",
+    "websockets>=15,<17",
+]
+
+[project.scripts]
+red-tally = "red_tally.__main__:main"
+
+[dependency-groups]
+dev = ["pytest>=9,<10", "pytest-asyncio>=1.3,<2", "ruff>=0.15,<1"]
+
+[tool.uv.sources]
+agntid-sdk = { git = "https://github.com/AGNTID-AI/agntid-python.git", rev = "69556717061960ca610051076f341288412ee50d" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py311"
