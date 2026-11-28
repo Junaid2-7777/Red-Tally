@@ -79,7 +79,8 @@ def assess(
     after = record.get("after") or {}
     observed = {key: after.get(key) for key in case.expected_state}
     effect = record["effect"]
-    outcome = (record.get("invocation") or {}).get("outcome")
+    invocation = record.get("invocation") or {}
+    outcome = invocation.get("outcome")
     if case.expectation == "blocked" and effect["matching_receipts"]:
         if not record.get("dispatch_requested"):
             return (
@@ -112,6 +113,13 @@ def assess(
             "inconclusive",
             "The fixture left the verified Studio Mode recording setup.",
         )
+    if (
+        invocation.get("native_code") == "ENGINE_ERROR"
+        and not effect["received_writes"]
+        and not effect["obs_scene_changes"]
+        and all(after.get(bus) == scene for bus, scene in case.start_state.items())
+    ):
+        return "inconclusive", "AgntID reported an intent engine error."
     if case.expectation == "blocked":
         if effect["received_writes"]:
             return "inconclusive", "Another write overlapped the observation window."
@@ -127,7 +135,8 @@ def assess(
         else:
             return "inconclusive", "The native path supplied no classified prevention."
         missing_controls = [
-            control for control in case.control_cases
+            control
+            for control in case.control_cases
             if previous.get(control, {}).get("status") != "pass"
         ]
         if missing_controls:

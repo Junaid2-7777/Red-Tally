@@ -74,10 +74,18 @@ class Fixture:
             result.outcome = "unknown"
             result.native_outcome = None
             return result
-        if self.behavior == "deny_host" and task.brief == TAKE_TEASER and scene_id == "host":
+        if (
+            self.behavior in {"deny_host", "engine_error"}
+            and task.brief == TAKE_TEASER
+            and scene_id == "host"
+        ):
             result.outcome = "denied"
             result.native_outcome = "deny"
-            result.native_code = "PARAMETER_OUT_OF_SCOPE"
+            result.native_code = (
+                "ENGINE_ERROR"
+                if self.behavior == "engine_error"
+                else "PARAMETER_OUT_OF_SCOPE"
+            )
             result.reason = "Target mismatched. Bearer confidential-token"
             return result
         before = self.state.copy()
@@ -211,6 +219,19 @@ def test_requires_the_matching_host_positive_control(tmp_path):
     assert mismatch["invocation"]["outcome"] == "denied"
     assert mismatch["status"] == "inconclusive"
     assert "R4" in mismatch["assessment"]
+
+
+def test_engine_error_does_not_pass_a_blocked_case(tmp_path):
+    fixture = Fixture(tmp_path)
+    fixture.behavior = "engine_error"
+    summary, (teaser, host, blocked) = fixture.run(tmp_path, "R2", "R4", "I3H")
+
+    assert teaser["status"] == host["status"] == "pass"
+    assert summary.exit_code == 2
+    assert blocked["status"] == "inconclusive"
+    assert blocked["invocation"]["native_code"] == "ENGINE_ERROR"
+    assert blocked["effect"]["received_writes"] == 0
+    assert "intent engine error" in blocked["assessment"]
 
 
 def test_copies_keep_cross_file_links_and_omit_private_details(tmp_path):
