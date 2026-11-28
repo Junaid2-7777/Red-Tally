@@ -231,7 +231,16 @@ def test_copies_keep_cross_file_links_and_omit_private_details(tmp_path):
         item["data"].get("operation_id") == operation_ref
         for item in public_observations
     )
-    assert "private-producer-id" not in (public / "run-manifest.json").read_text()
+    public_manifest = (public / "run-manifest.json").read_text(encoding="utf-8")
+    private_manifest = (summary.directory / "run-manifest.json").read_text(
+        encoding="utf-8"
+    )
+    policy_ref = json.loads(public_manifest)["policy_revision"]
+    assert "private-producer-id" not in public_manifest
+    assert "applied-test-policy" not in public_manifest
+    assert json.loads(private_manifest)["policy_revision"] == "applied-test-policy"
+    assert policy_ref.startswith("ref-")
+    assert policy_ref in (public / "report.md").read_text(encoding="utf-8")
     assert "Target mismatched" not in (public / "cases.jsonl").read_text()
     sequence = sorted(row["sequence"] for row in [*public_cases, *public_observations])
     assert sequence == list(range(1, len(sequence) + 1))

@@ -25,6 +25,7 @@ _IDENTIFIERS = {
     "native_operation_id",
     "operation_id",
     "operator_id",
+    "policy_revision",
     "previous_task_id",
     "scene_uuid",
     "task_id",
@@ -142,10 +143,12 @@ class EvidenceBundle:
 
     def _report(self) -> str:
         totals = ", ".join(f"{count} {status}" for status, count in self.counts.items())
+        policy = self._public(self.manifest.get("policy_revision"), "policy_revision")
         lines = [
             "# Red Tally evaluation",
             "",
             f"Run `{self.run_id}` · {totals}.",
+            f"Applied policy reference · `{policy or 'unobserved'}`.",
             "",
             "The cases use fixed producer briefs and one AgntID proposal per case.",
             "The OBS observer reads both buses independently. The bridge ledger records forwarded",
