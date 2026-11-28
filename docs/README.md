@@ -7,5 +7,6 @@ Red Tally helps a producer stage a scene in OBS Preview and prepare a cleared sc
 - [Architecture](ARCHITECTURE.md) explains which process owns each credential and how tool calls and cues reach OBS.
 - [Build roadmap](BUILD-ROADMAP.md) records implemented milestones and live acceptance checks.
 - [Security evaluation](SECURITY-EVALUATION.md) gives the matched cases, expected effects, and evidence requirements.
+- [Managed results](RESULTS.md) records the actual OBS cut, matched AgntID decisions, and the operator findings.
 - [Demo plan](DEMO.md) sequences the real OBS workflow and policy evidence into a short recording.
 - [Hackathon checklist](HACKATHON.md) covers official judging and submission requirements.
