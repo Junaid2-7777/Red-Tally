@@ -248,15 +248,16 @@ async def test_tool_reply_omits_extra_upstream_data_and_redacts_native_reason(
     task = await runtime.open_task(TAKE)
     arguments = {"scene_id": "launch_teaser"}
     reply = await runtime.invoke(task, "take_scene", arguments)
+    bootstrap = "achr_bt_" + "f" * 64
     client.decision_error = (
-        "Policy denied at https://internal.example/mcp for example-private-token "
+        f"Policy denied at https://internal.example/mcp for example-private-token and {bootstrap} "
         "[POLICY_DENIED; correlation_id=native-3]"
     )
     denied = await runtime.invoke(task, "take_scene", arguments)
 
     assert "extra" not in reply.data
     assert denied.outcome == "denied"
-    assert denied.reason == "Policy denied at [redacted] for [redacted]"
+    assert denied.reason == "Policy denied at [redacted] for [redacted] and [redacted]"
 
 
 @pytest.mark.asyncio
