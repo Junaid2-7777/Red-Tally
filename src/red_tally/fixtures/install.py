@@ -19,11 +19,17 @@ from red_tally.bridge.obs import (
 )
 
 
-async def install(config: OBSConfig, preview: str, *, reset_only: bool) -> dict:
+def require_local_listener(config: OBSConfig) -> None:
     if urlsplit(config.url).hostname not in {"127.0.0.1", "::1", "localhost"}:
         raise BridgeError(
             "Fixture installation and reset require a local OBS listener."
         )
+
+
+async def install(
+    config: OBSConfig, preview: str, *, reset_only: bool, program: str = "host"
+) -> dict:
+    require_local_listener(config)
     async with OBSConnection.open(config) as obs:
         stream = await obs.request("GetStreamStatus")
         recording = await obs.request("GetRecordStatus")
@@ -36,7 +42,9 @@ async def install(config: OBSConfig, preview: str, *, reset_only: bool) -> dict:
         if not reset_only:
             await _prepare_collection(obs, config)
         fixture = await match_fixture(obs, config.scene_map)
-        return await restore_fixture_state(obs, fixture, preview=preview)
+        return await restore_fixture_state(
+            obs, fixture, preview=preview, program=program
+        )
 
 
 async def restore_fixture_state(

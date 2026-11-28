@@ -48,6 +48,7 @@ class RunMetadata:
     bridge_version: str | None = None
     scene_collection: str = "Red Tally Demo"
     integration_mode: str = "live_agntid"
+    reset_procedure: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,7 +98,8 @@ async def run_evaluation(
         "operator_id": runtime.operator_id,
         "agent_id": runtime.agent_id,
         "python_version": platform.python_version(),
-        "reset_procedure": "director_controls" if reset else "require_starting_state",
+        "reset_procedure": metadata.reset_procedure
+        or ("director_controls" if reset else "require_starting_state"),
         "minimum_observation_seconds": settle_seconds,
         "case_order": [case.case_id for case in selected_cases],
         "scene_map": {
@@ -290,7 +292,7 @@ class _EvaluationRun:
         ):
             try:
                 await self.reset(case, first)
-            except (EOFError, OSError) as error:
+            except (EOFError, OSError, RuntimeError, ValueError) as error:
                 record["error"] = redact_text(str(error))
                 _set_unrun(record, "The fixture reset could not be confirmed.")
                 return

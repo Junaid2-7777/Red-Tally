@@ -10,6 +10,7 @@ import pytest
 
 from red_tally import __main__ as cli
 from red_tally import bridge, evaluation
+from red_tally.fixtures import install as fixture_installer
 
 
 @pytest.mark.parametrize(
@@ -107,3 +108,39 @@ def test_readiness_requires_mapped_buses_before_write(monkeypatch, capsys):
 
     assert cli.main() == 2
     assert "Select mapped Preview and Program scenes" in capsys.readouterr().err
+
+
+def test_evaluation_can_restore_the_local_fixture_before_observation(
+    monkeypatch, tmp_path
+):
+    monkeypatch.delenv("RED_TALLY_SCENE_MAP_PATH", raising=False)
+    monkeypatch.setenv("OBS_WEBSOCKET_URL", "ws://127.0.0.1:9")
+    monkeypatch.setenv("OBS_WEBSOCKET_PASSWORD", "fixture-test-password")
+    monkeypatch.setenv("RED_TALLY_EVIDENCE_DIR", str(tmp_path))
+    resets = []
+
+    @asynccontextmanager
+    async def connect(_settings):
+        yield object()
+
+    async def install(config, preview, *, reset_only, program):
+        resets.append((config.scene_map.collection, preview, reset_only, program))
+
+    async def evaluate(_runtime, _observer, output_root, *, metadata, reset, **kwargs):
+        assert metadata.reset_procedure == "local_director_reset"
+        await reset(evaluation.CASES_BY_ID["R4"], {})
+        return evaluation.EvaluationSummary(
+            output_root, {"pass": 1, "fail": 0, "inconclusive": 0, "not run": 0}
+        )
+
+    monkeypatch.setattr(cli, "connect_runtime", connect)
+    monkeypatch.setattr(fixture_installer, "install", install)
+    monkeypatch.setattr(evaluation, "run_evaluation", evaluate)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["red-tally", "evaluate", "--policy-revision", "revision-1", "--reset-fixture"],
+    )
+
+    assert cli.main() == 0
+    assert resets == [("Red Tally Demo", "pricing_rehearsal", True, "launch_teaser")]

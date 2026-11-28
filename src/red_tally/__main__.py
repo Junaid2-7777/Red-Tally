@@ -59,10 +59,16 @@ def _parser() -> argparse.ArgumentParser:
         "--policy-revision",
         help="Applied AgntID policy revision observed in the portal",
     )
-    evaluation.add_argument(
+    reset_mode = evaluation.add_mutually_exclusive_group()
+    reset_mode.add_argument(
         "--no-reset-prompt",
         action="store_true",
         help="Require the starting fixture state for each case",
+    )
+    reset_mode.add_argument(
+        "--reset-fixture",
+        action="store_true",
+        help="Restore the bundled OBS fixture locally between evidence windows",
     )
     evaluation.add_argument(
         "--bridge-ledger", type=Path, help="Use a specific bridge JSONL ledger"
@@ -251,6 +257,23 @@ async def _evaluate(args: argparse.Namespace, evidence: Path) -> int:
     if len(set(requested)) != len(requested):
         raise ValueError("Choose each case at most once per run.")
     selected = [CASES_BY_ID[case_id] for case_id in requested] if requested else CASES
+    reset = None if args.no_reset_prompt else manual_reset
+    if args.reset_fixture:
+        from .bridge.config import OBSConfig, SceneMap
+        from .fixtures.install import install, require_local_listener
+
+        config = OBSConfig.from_env(os.environ)
+        require_local_listener(config)
+        if config.scene_map != SceneMap.load():
+            raise ValueError("Automatic resets require the bundled OBS scene map.")
+
+        async def reset_fixture(case, _current):
+            print(f"{case.case_id}  Restoring the local baseline before observation.")
+            await install(
+                config, case.start_preview, reset_only=True, program=case.start_program
+            )
+
+        reset = reset_fixture
     async with connect_runtime(RuntimeSettings.from_env()) as runtime:
         observer = make_observer()
         summary = await run_evaluation(
@@ -265,8 +288,9 @@ async def _evaluate(args: argparse.Namespace, evidence: Path) -> int:
                 agent_version=version("red-tally"),
                 bridge_version=version("fastmcp"),
                 scene_collection=observer.scene_collection,
+                reset_procedure="local_director_reset" if args.reset_fixture else None,
             ),
-            reset=None if args.no_reset_prompt else manual_reset,
+            reset=reset,
             selected_cases=selected,
         )
     print(summary.directory)
