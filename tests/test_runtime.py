@@ -24,6 +24,7 @@ TOOL_NAME = "red_tally_take_scene"
 class RuntimeClient:
     def __init__(self):
         self.prepared = True
+        self.preparation_reason = ""
         self.relevant = [TOOL_NAME]
         self.calls = []
         self.decision_error = None
@@ -59,6 +60,7 @@ class RuntimeClient:
                 "ok": True,
                 "intent": {
                     "prepared": self.prepared,
+                    "reason": self.preparation_reason,
                     "snapshot": {
                         "id": "intent-1",
                         "task_id": arguments["task_id"],
@@ -159,10 +161,15 @@ async def test_shortlist_exclusion_is_visible_without_dispatch(adapter):
 async def test_intent_preparation_failure_closes_task_before_returning(adapter):
     runtime, client = adapter
     client.prepared = False
+    client.preparation_reason = "engine unavailable at https://internal.example/mcp"
 
-    with pytest.raises(RuntimeUnavailable, match="usable task intent snapshot"):
+    with pytest.raises(
+        RuntimeUnavailable, match="usable task intent snapshot"
+    ) as failure:
         await runtime.open_task(TAKE)
 
+    assert "engine unavailable at [redacted]" in str(failure.value)
+    assert "internal.example" not in str(failure.value)
     assert [name for name, _ in client.calls] == [
         "agntid_task_open",
         "agntid_task_close",
@@ -224,7 +231,9 @@ async def test_policy_denial_in_fastmcp_text_error_keeps_native_flow(adapter):
     assert denied.native_operation_id == "native-policy-1"
     assert denied.data is None
 
-    client.raw_error_text = f"Error executing tool different_tool: {json.dumps(envelope)}"
+    client.raw_error_text = (
+        f"Error executing tool different_tool: {json.dumps(envelope)}"
+    )
     mismatched = await runtime.invoke(task, "take_scene", arguments)
     assert mismatched.outcome == "unknown"
 

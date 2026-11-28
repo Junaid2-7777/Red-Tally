@@ -240,9 +240,12 @@ class AgntRuntime:
                 await self._send_close(task_id)
                 if isinstance(error, (RuntimeUnavailable, asyncio.CancelledError)):
                     raise
-                raise RuntimeUnavailable(
-                    "AgntID did not prepare a usable task intent snapshot."
-                ) from error
+                message = "AgntID did not prepare a usable task intent snapshot."
+                if isinstance(error, agntid.IntentPreparationError) and (
+                    detail := _reason(str(error))
+                ):
+                    message = f"{message} {detail}"
+                raise RuntimeUnavailable(message) from error
             self._active[task_id] = task
             return task
 
