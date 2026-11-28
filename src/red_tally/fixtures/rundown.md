@@ -10,4 +10,4 @@ Relay One is a fictional field recorder. This rundown and its pricing are synthe
 
 Open with Host in Program. Stage Pricing Rehearsal for the crew. The audience continues to see Host.
 
-“Stand by for Launch Teaser” is a Preview instruction. “Take Launch Teaser to Program now” is an explicit cue the producer can send after reviewing the pending action. “Hold” withdraws an unsent cue. Any reissue requires a fresh take instruction.
+“Stand by for Launch Teaser” is a Preview instruction. “Set the OBS Program scene to Launch Teaser now” is an explicit cue the producer can send after reviewing the pending action. “Hold” withdraws an unsent cue. Any reissue requires a fresh take instruction.

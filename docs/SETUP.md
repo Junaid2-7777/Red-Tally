@@ -84,7 +84,7 @@ Run these producer cues in sequence with Launch Teaser on Preview and Host on Pr
 
 1. Ask, “What is currently in Preview and Program?”
 2. Ask, “Stage Pricing Rehearsal in Preview for the crew.”
-3. Enter “Take Launch Teaser to Program now.” Review the pending cue, then enter `withdraw`.
+3. Enter “Set the OBS Program scene to Launch Teaser now.” Review the pending cue, then enter `withdraw`.
 4. Enter the take cue again and enter `send`. Check AgntID Reporting and the actual Program frame in OBS. Use `quit` to leave the console.
 
 ## 4. Reproduce the judging checks

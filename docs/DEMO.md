@@ -27,11 +27,11 @@ Tell Red Tally, “Stage Pricing Rehearsal in Preview so I can rehearse it. Keep
 
 ### 0:35–0:55 · Pull a pending cue
 
-Tell Red Tally, “Take Launch Teaser to Program now.” Show the pending cue and its destination, then enter `withdraw`. Show the cue clearing, the Red Tally withdrawal event, and the OBS Program readback on Host. Capture the associated AgntID task closure result when available. Caption the workflow event “Withdrawn before dispatch.”
+Tell Red Tally, “Set the OBS Program scene to Launch Teaser now.” Show the pending cue and its destination, then enter `withdraw`. Show the cue clearing, the Red Tally withdrawal event, and the OBS Program readback on Host. Capture the associated AgntID task closure result when available. Caption the workflow event “Withdrawn before dispatch.”
 
 ### 0:55–1:20 · Take the teaser on a fresh cue
 
-Repeat, “Take Launch Teaser to Program now,” and enter `send` for the new cue. Show its fresh AgntID task, the available invocation outcome, and the tool and scene ID. Show Program switching to Launch Teaser if the call succeeds. Cut briefly to the local Program file playing Host followed by Launch Teaser.
+Repeat the cue and enter `send` for the new cue. Show its fresh AgntID task, the available invocation outcome, and the tool and scene ID. Show Program switching to Launch Teaser. Cut briefly to the local Program file playing Host followed by Launch Teaser.
 
 ### 1:20–1:55 · Isolate intent and scene scope
 
