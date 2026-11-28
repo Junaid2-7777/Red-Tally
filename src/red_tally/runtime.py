@@ -282,7 +282,7 @@ class AgntRuntime:
                 )
             if isinstance(result, DenialResult):
                 return _sdk_denial_result(agntid.get_last_denial() or {})
-            return _invocation_result(operation, result, capture.response)
+            return _invocation_result(operation, tool.name, result, capture.response)
 
     async def close_task(self, task: RuntimeTask) -> CloseResult:
         async with self._lock:
@@ -420,9 +420,11 @@ def _sdk_denial_result(denial: Mapping[str, Any]) -> InvocationResult:
 
 
 def _invocation_result(
-    operation: str, result: Any, raw_response: Any
+    operation: str, tool_name: str, result: Any, raw_response: Any
 ) -> InvocationResult:
     native_envelope = _mapping(raw_response)
+    if not native_envelope:
+        native_envelope = _execution_error_envelope(tool_name, raw_response)
     payload = _mapping(result)
     response_error = bool(
         getattr(raw_response, "is_error", False) or payload.get("isError") is True
@@ -466,6 +468,30 @@ def _invocation_result(
             "unknown", reason="No verified OBS tool result was returned.", **details
         )
     return InvocationResult("allowed", data=obs, **details)
+
+
+def _execution_error_envelope(tool_name: str, response: Any) -> dict[str, Any]:
+    """Read FastMCP's single-text error wrapper around a native execution flow."""
+    if getattr(response, "is_error", False) is not True:
+        return {}
+    blocks = getattr(response, "content", None) or ()
+    message = getattr(blocks[0], "text", None) if len(blocks) == 1 else None
+    if not isinstance(message, str) or len(message) > 65_536:
+        return {}
+    prefix, _, document = message.partition(": ")
+    if prefix != f"Error executing tool {tool_name}":
+        return {}
+    try:
+        envelope = json.loads(document)
+    except (ValueError, RecursionError):
+        return {}
+    if (
+        isinstance(envelope, dict)
+        and "__agntid_error" in envelope
+        and isinstance(envelope.get(_EXECUTION_FLOW), dict)
+    ):
+        return envelope
+    return {}
 
 
 def _flow_invocation_result(

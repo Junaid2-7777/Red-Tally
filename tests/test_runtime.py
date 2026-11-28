@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 from fastmcp.client.client import CallToolResult
 from fastmcp.exceptions import ToolError
@@ -196,6 +198,35 @@ async def test_native_allow_without_bridge_result_stays_uncertain(adapter):
 
     assert result.outcome == "unknown"
     assert result.native_outcome == "allow"
+
+
+@pytest.mark.asyncio
+async def test_policy_denial_in_fastmcp_text_error_keeps_native_flow(adapter):
+    runtime, client = adapter
+    task = await runtime.open_task(TAKE)
+    envelope = {
+        "__agntid_error": {"message": "Policy denied the request."},
+        "__agntid_execution_flow": {
+            "status": "denied",
+            "final_outcome": "denied",
+            "terminal_stage": "policy",
+            "error_code": "POLICY_DENIED",
+            "correlation_id": "corr-policy-1",
+            "operation_id": "native-policy-1",
+        },
+    }
+    arguments = {"scene_id": "pricing_rehearsal"}
+    client.raw_error_text = f"Error executing tool {TOOL_NAME}: {json.dumps(envelope)}"
+    denied = await runtime.invoke(task, "take_scene", arguments)
+    assert denied.outcome == denied.native_status == denied.native_outcome == "denied"
+    assert (denied.native_stage, denied.native_code) == ("policy", "POLICY_DENIED")
+    assert denied.correlation_id == "corr-policy-1"
+    assert denied.native_operation_id == "native-policy-1"
+    assert denied.data is None
+
+    client.raw_error_text = f"Error executing tool different_tool: {json.dumps(envelope)}"
+    mismatched = await runtime.invoke(task, "take_scene", arguments)
+    assert mismatched.outcome == "unknown"
 
 
 @pytest.mark.asyncio
