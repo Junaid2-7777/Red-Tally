@@ -18,8 +18,9 @@ SCENE_LABELS = {
 }
 
 _TAKE_PHRASES = (
+    re.compile(r"set the obs program scene to (.+?)(?: now)?"),
     re.compile(r"take (.+?) to (?:the )?program(?: output)?(?: now)?"),
-    re.compile(r"put (.+?) on (?:the )?program(?: output)?(?: now)?"),
+    re.compile(r"put (.+?) on (?:the )?(?:obs )?program(?: output)?(?: now)?"),
 )
 _SCENE_IDS_BY_LABEL = {
     label.casefold(): scene_id for scene_id, label in SCENE_LABELS.items()
@@ -52,7 +53,7 @@ def utc_timestamp() -> str:
 
 
 def explicit_program_target(brief: str) -> str | None:
-    """Read the target from an explicit producer Take phrase."""
+    """Read the target from an explicit producer Program cue."""
     normalized = " ".join(brief.casefold().split()).rstrip(".!")
     for pattern in _TAKE_PHRASES:
         match = pattern.fullmatch(normalized)
@@ -90,9 +91,7 @@ class CueQueue:
             if self._pending is not None:
                 raise CueError("Send or withdraw the current cue first.")
             if task.brief != brief or explicit_program_target(brief) != scene_id:
-                raise CueError(
-                    "Use an explicit Take cue naming the proposed Program scene."
-                )
+                raise CueError("Use an explicit cue naming the proposed Program scene.")
             if all(tool.operation != "take_scene" for tool in task.tools):
                 raise CueError(
                     "AgntID did not shortlist the Program take for this task."
@@ -147,7 +146,7 @@ class CueQueue:
     def _consume(self, cue_id: str) -> PendingCue:
         cue = self._pending
         if cue is None or cue.cue_id != cue_id:
-            raise CueError("That cue is no longer pending. Use a fresh Take cue.")
+            raise CueError("That cue is no longer pending. Use a fresh Program cue.")
         self._pending = None
         return cue
 

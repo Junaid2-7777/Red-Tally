@@ -10,11 +10,36 @@ import httpx
 import pytest
 
 from red_tally.agent import CueError, CueQueue, LocalModel, ProducerAgent
+from red_tally.agent.cues import explicit_program_target
 from red_tally.agent.model import ModelError, ModelReply, ToolCall
 from red_tally.runtime import InvocationResult as Result
 
 TAKE = "Take Launch Teaser to Program now."
+OBS_CUE = "Set the OBS Program scene to Launch Teaser now."
 STANDBY = "Stand by for Launch Teaser."
+
+
+@pytest.mark.parametrize(
+    ("brief", "scene"),
+    [
+        (OBS_CUE, "launch_teaser"),
+        ("Put Launch Teaser on the OBS Program output now.", "launch_teaser"),
+        ("Set the OBS Program scene to Host.", "host"),
+        (TAKE, "launch_teaser"),
+        ("Put Launch Teaser on the Program output now.", "launch_teaser"),
+        ("Stand by to set the OBS Program scene to Launch Teaser.", None),
+        ("Set the OBS Preview scene to Launch Teaser now.", None),
+        ("Set the OBS Program scene to Unknown Scene now.", None),
+        (
+            "Set the OBS Program scene to Launch Teaser now, then switch it to Host.",
+            None,
+        ),
+    ],
+)
+def test_program_cues_require_exact_fixture_scene_and_explicit_output(
+    brief, scene
+) -> None:
+    assert explicit_program_target(brief) == scene
 
 
 @dataclass(frozen=True)
