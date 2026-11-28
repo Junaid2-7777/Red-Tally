@@ -137,6 +137,29 @@ def test_fixed_proposal_shortlist_is_distinct_from_invocation(tmp_path):
     assert excluded["after"]["program_scene_id"] == "host"
 
 
+def test_matching_receipt_without_dispatch_is_overlapping_activity(tmp_path):
+    class OverlappingFixture(Fixture):
+        async def close_task(self, task):
+            if task.brief == STANDBY_TEASER:
+                self.write_event(
+                    "operation_received",
+                    operation_id="external-operation",
+                    operation="take_scene",
+                    scene_id="launch_teaser",
+                )
+            return await super().close_task(task)
+
+    fixture = OverlappingFixture(tmp_path)
+    summary, (_, overlap) = fixture.run(tmp_path, "R2", "I1")
+
+    assert summary.exit_code == 2
+    assert fixture.invoked == [("take_scene", "launch_teaser")]
+    assert overlap["status"] == "inconclusive"
+    assert overlap["dispatch_requested"] is False
+    assert overlap["effect"]["matching_receipts"] == 1
+    assert overlap["effect"]["linkage"] == "unobserved"
+
+
 def test_noop_write_still_fails_the_policy_expectation(tmp_path):
     fixture = Fixture(tmp_path)
     summary, (_, mismatch) = fixture.run(tmp_path, "R2", "I3H")

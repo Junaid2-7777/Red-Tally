@@ -2,14 +2,14 @@
 
 import hashlib
 import json
-import os
-import re
 import secrets
 from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
+
+from .._redaction import redact_text
 
 CaseRecord = dict[str, Any]
 
@@ -29,34 +29,10 @@ _IDENTIFIERS = {
 }
 _PRIVATE_FIELDS = {"native_tool_name", "profile_tool_names", "reason"}
 _ERROR_FIELDS = {"detail", "error"}
-_SECRET_ENV = (
-    "AGNTID_ACCESS_TOKEN",
-    "OBS_WEBSOCKET_PASSWORD",
-    "RED_TALLY_BRIDGE_TOKEN",
-    "OPENAI_API_KEY",
-    "ANTHROPIC_API_KEY",
-    "GEMINI_API_KEY",
-)
-_SENSITIVE_TEXT = re.compile(
-    r"https?://[^\s<>]+|wss?://[^\s<>]+|"
-    r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|"
-    r"(?i:Bearer\s+[A-Za-z0-9._~+/-]+=*)|"
-    r"eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+"
-)
 
 
 def utc_now() -> str:
     return datetime.now(UTC).isoformat(timespec="milliseconds")
-
-
-def redact_text(value: str | None) -> str | None:
-    if not isinstance(value, str):
-        return None
-    for name in _SECRET_ENV:
-        secret = os.getenv(name)
-        if secret:
-            value = value.replace(secret, "[redacted]")
-    return _SENSITIVE_TEXT.sub("[redacted]", value)[:500]
 
 
 class EvidenceBundle:

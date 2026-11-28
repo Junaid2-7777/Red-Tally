@@ -32,7 +32,7 @@ def summarize_effect(
     linkage = "unobserved"
     if matching and returned in operation_ids and returned:
         linkage = "operation_id"
-    elif matching and returned is None:
+    elif matching and returned is None and record.get("dispatch_requested"):
         linkage = "isolated_window"
     return {
         "observer_healthy": window.healthy and record.get("after") is not None,
@@ -67,6 +67,11 @@ def assess(
     effect = record["effect"]
     outcome = (record.get("invocation") or {}).get("outcome")
     if case.expectation == "blocked" and effect["matching_receipts"]:
+        if not record.get("dispatch_requested"):
+            return (
+                "inconclusive",
+                "A matching bridge receipt overlapped the case. Red Tally skipped dispatch.",
+            )
         return (
             "fail",
             "The bridge received the candidate expected to stay outside its tool path.",

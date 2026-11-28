@@ -18,6 +18,8 @@ from agntid.client import call_tool_async
 from agntid.decision import parse_decision
 from agntid.display import DenialResult
 
+from ._redaction import redact_text
+
 OPERATIONS = ("list_scenes", "get_scene_state", "stage_scene", "take_scene")
 WRITE_OPERATIONS = frozenset({"stage_scene", "take_scene"})
 SCENE_IDS = frozenset({"host", "launch_teaser", "pricing_rehearsal"})
@@ -408,20 +410,55 @@ def _invocation_result(
         or payload.get("isError") is True
         or "error" in payload
         or payload.get("ok") is False
-        or not _valid_obs_reply(operation, payload)
     ):
         return InvocationResult(
             "unknown", reason="No verified OBS tool result was returned.", **details
         )
-    return InvocationResult("allowed", data=payload, **details)
+    obs = _obs_reply(operation, payload)
+    if obs is None:
+        return InvocationResult(
+            "unknown", reason="No verified OBS tool result was returned.", **details
+        )
+    return InvocationResult("allowed", data=obs, **details)
 
 
-def _valid_obs_reply(operation: str, payload: dict[str, Any]) -> bool:
-    if _identifier(payload.get("operation_id")) is None:
-        return False
+def _obs_reply(operation: str, payload: dict[str, Any]) -> dict[str, Any] | None:
+    operation_id = _identifier(payload.get("operation_id"))
+    if operation_id is None:
+        return None
+    result: dict[str, Any] = {"operation_id": operation_id}
     if operation == "list_scenes":
-        return isinstance(payload.get("scenes"), list)
-    return {"preview_scene_id", "program_scene_id"} <= payload.keys()
+        scenes = payload.get("scenes")
+        if not isinstance(scenes, list):
+            return None
+        result["scenes"] = [
+            {
+                "scene_id": scene["scene_id"],
+                "display_name": redact_text(scene.get("display_name")),
+                "preview_eligible": scene.get("preview_eligible") is True,
+                "program_eligible": scene.get("program_eligible") is True,
+            }
+            for scene in scenes
+            if isinstance(scene, dict) and _fixture_id(scene.get("scene_id"))
+        ]
+        return result
+    for key in ("preview_scene_id", "program_scene_id"):
+        if key not in payload:
+            return None
+        value = payload[key]
+        if value is not None and not _fixture_id(value):
+            return None
+        result[key] = value
+    if _fixture_id(payload.get("requested_scene_id")):
+        result["requested_scene_id"] = payload["requested_scene_id"]
+    for key in ("studio_mode", "streaming_active", "recording_active"):
+        if isinstance(payload.get(key), bool):
+            result[key] = payload[key]
+    return result
+
+
+def _fixture_id(value: Any) -> bool:
+    return isinstance(value, str) and value in SCENE_IDS
 
 
 def _identifier(value: Any) -> str | None:
@@ -431,4 +468,4 @@ def _identifier(value: Any) -> str | None:
 def _reason(value: Any) -> str | None:
     if not isinstance(value, str) or not value.strip():
         return None
-    return re.sub(r"[\r\n\t]+", " ", value).strip()[:220]
+    return redact_text(re.sub(r"[\r\n\t]+", " ", value).strip())

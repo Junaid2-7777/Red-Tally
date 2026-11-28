@@ -42,6 +42,7 @@ class Result:
     native_outcome: str | None = None
     reason: str | None = None
     correlation_id: str | None = None
+    native_code: str | None = None
 
 
 @dataclass(frozen=True)
@@ -218,16 +219,33 @@ async def test_withdraw_then_reissue_preserves_distinct_task_and_cue() -> None:
 
 @pytest.mark.asyncio
 async def test_concurrent_confirmation_consumes_the_cue_once() -> None:
-    runtime = FakeRuntime()
+    invoked = asyncio.Event()
+    release_invocation = asyncio.Event()
+
+    class SlowRuntime(FakeRuntime):
+        async def invoke(
+            self, task: Task, operation: str, arguments: dict[str, Any]
+        ) -> Result:
+            invoked.set()
+            await release_invocation.wait()
+            return await super().invoke(task, operation, arguments)
+
+    runtime = SlowRuntime()
     queue = CueQueue(runtime)
     cue = await queue.prepare(await runtime.open_task(TAKE), "launch_teaser", TAKE)
 
-    results = await asyncio.gather(
-        queue.send(cue.cue_id), queue.withdraw(cue.cue_id), return_exceptions=True
-    )
+    async with asyncio.timeout(2):
+        send = asyncio.create_task(queue.send(cue.cue_id))
+        await invoked.wait()
+        withdraw = asyncio.create_task(queue.withdraw(cue.cue_id))
+        await asyncio.sleep(0)
+        release_invocation.set()
+        send_result, withdraw_result = await asyncio.gather(
+            send, withdraw, return_exceptions=True
+        )
 
-    assert results[0].outcome == "allowed"
-    assert isinstance(results[1], CueError)
+    assert send_result.outcome == "allowed"
+    assert isinstance(withdraw_result, CueError)
     assert len(runtime.calls) == 1
     assert len(runtime.closed) == 1
 

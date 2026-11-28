@@ -132,6 +132,7 @@ class CueQueue:
                     "invocation_result",
                     outcome=result.outcome,
                     native_outcome=result.native_outcome,
+                    native_code=result.native_code,
                     correlation_id=result.correlation_id,
                     reason=result.reason,
                     operation_id=(result.data or {}).get("operation_id"),

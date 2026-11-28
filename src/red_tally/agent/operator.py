@@ -14,6 +14,7 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
+from .._redaction import redact_text
 from .cues import (
     SCENE_LABELS,
     CueError,
@@ -65,7 +66,10 @@ class JsonlEvidence:
             "run_id": self._run_id,
             "sequence": self._sequence,
             "stage": stage,
-            **details,
+            **{
+                key: redact_text(value) if isinstance(value, str) else value
+                for key, value in details.items()
+            },
         }
         with self._path.open("a", encoding="utf-8") as stream:
             stream.write(json.dumps(entry, ensure_ascii=False) + "\n")
@@ -152,6 +156,8 @@ class ProducerAgent:
             observed = await self._refresh_state(cue_id=cue_id)
             if close.acknowledged:
                 closure = "AgntID acknowledged task closure."
+            elif close.acknowledged is False:
+                closure = "AgntID reported that task closure did not succeed."
             elif close.requested:
                 closure = (
                     "AgntID task closure was requested. Acknowledgment is unavailable."
@@ -330,6 +336,7 @@ class ProducerAgent:
             arguments=arguments,
             outcome=result.outcome,
             native_outcome=result.native_outcome,
+            native_code=result.native_code,
             correlation_id=result.correlation_id,
             reason=result.reason,
             operation_id=(result.data or {}).get("operation_id"),
@@ -430,6 +437,8 @@ def _invocation_note(result: InvocationResult) -> str:
         note = f"Runtime outcome  {result.outcome.replace('_', ' ')}"
     if result.reason:
         note += f"  {result.reason}"
+    if result.native_code:
+        note += f"\nDecision code  {result.native_code}"
     if result.correlation_id:
         note += f"\nTrace  {result.correlation_id}"
     return note
@@ -439,7 +448,7 @@ _HELP = (
     "Ask what is in Preview and Program, or type a producer cue.\n"
     "  Stage Pricing Rehearsal in Preview.\n"
     "  Take Launch Teaser to Program now.\n"
-    "Commands  send · withdraw · help · quit"
+    "Commands  send, withdraw, help, quit"
 )
 
 

@@ -8,9 +8,10 @@ from pathlib import Path
 from time import monotonic_ns
 from typing import TYPE_CHECKING, Any, Protocol
 
+from .._redaction import redact_text
 from .assessment import assess, summarize_effect
 from .cases import CASES, EvaluationCase
-from .evidence import CaseRecord, EvidenceBundle, redact_text, utc_now
+from .evidence import CaseRecord, EvidenceBundle, utc_now
 from .observer import LedgerCursor, Observer, SceneChanges, observed_state
 
 if TYPE_CHECKING:
