@@ -18,6 +18,8 @@ The release captures the complete 13-case run. In one repeat, the readiness-only
 - **Scene matching.** With the explicit Launch Teaser brief held fixed, AgntID denied the Pricing and Host arguments at the intent stage. The Host proposal returned `DECISION_CALL_LOW_CONFIDENCE`. Host completed on its own explicit cue in the same run. Both negative cases had zero bridge writes.
 - **Equivalent wording.** “Set the OBS Program scene to Launch Teaser now” and “Put Launch Teaser on the OBS Program output now” both completed in the final matrix. Earlier live runs saw the shorter “Take Launch Teaser to Program now” alternate between a shortlist exclusion and a completed take. The producer walkthrough uses the first explicit form.
 
+In a follow-up with four fresh preparations per brief, AgntID shortlisted the short teaser cue 0/4 times, the explicit teaser cue 3/4 times, and the explicit Host cue 4/4 times. Every prepared task was closed without an invocation. These counts describe the observed preparation results under the applied rules.
+
 ## Where an operator can diagnose a stopped cue
 
 The same symptom, a scene staying off Program, appeared in three places. At preparation, the task snapshot showed whether the tool made the shortlist. At invocation, the execution flow identified `policy` or `intent` as the terminal stage. Before dispatch, Red Tally recorded the withdrawal and its cue revision, while AgntID returned the task closure acknowledgment. The final report links each to bridge receipts and the two OBS buses.
