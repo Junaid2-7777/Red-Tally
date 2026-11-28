@@ -4,6 +4,7 @@ import json
 import sys
 from contextlib import asynccontextmanager
 from importlib.resources import files
+from types import SimpleNamespace
 
 import pytest
 
@@ -74,3 +75,35 @@ def test_evaluation_manifest_uses_selected_scene_collection(
     )
 
     assert cli.main() == 0
+
+
+def test_readiness_requires_mapped_buses_before_write(monkeypatch, capsys):
+    async def discover():
+        return [
+            SimpleNamespace(operation=operation, name=operation)
+            for operation in ("list_scenes", "get_scene_state", "stage_scene")
+        ]
+
+    async def open_task(_brief):
+        pytest.fail("An unmapped Program bus reached task preparation")
+
+    async def scene_state():
+        return {
+            "preview_scene_id": "pricing_rehearsal",
+            "program_scene_id": None,
+            "streaming_active": False,
+            "studio_mode": True,
+        }
+
+    @asynccontextmanager
+    async def connect(_settings):
+        yield SimpleNamespace(discover=discover, open_task=open_task)
+
+    monkeypatch.setattr(cli, "connect_runtime", connect)
+    monkeypatch.setattr(
+        bridge, "make_observer", lambda: SimpleNamespace(get_scene_state=scene_state)
+    )
+    monkeypatch.setattr(sys, "argv", ["red-tally", "check-runtime", "--stage-teaser"])
+
+    assert cli.main() == 2
+    assert "Select mapped Preview and Program scenes" in capsys.readouterr().err

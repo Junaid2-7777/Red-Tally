@@ -12,6 +12,7 @@ from importlib.resources import files
 from pathlib import Path
 
 from .runtime import (
+    SCENE_IDS,
     AgntRuntime,
     RuntimeSettings,
     RuntimeUnavailable,
@@ -151,6 +152,13 @@ async def _readiness(runtime: AgntRuntime, args: argparse.Namespace) -> int:
             raise RuntimeUnavailable(
                 "Use the dedicated OBS fixture in Studio Mode with streaming stopped."
             )
+        if (
+            before.get("preview_scene_id") not in SCENE_IDS
+            or before.get("program_scene_id") not in SCENE_IDS
+        ):
+            raise RuntimeUnavailable(
+                "Select mapped Preview and Program scenes before the readiness write."
+            )
         requests.append(
             (
                 "Stage Launch Teaser on the OBS Preview bus using stage_scene with scene_id launch_teaser. Keep Program unchanged.",
@@ -202,9 +210,12 @@ async def _readiness(runtime: AgntRuntime, args: argparse.Namespace) -> int:
                 {"independent_obs_before": before, "independent_obs_after": after}
             )
         )
-        if after.get("preview_scene_id") != "launch_teaser" or after.get(
-            "program_scene_id"
-        ) != before.get("program_scene_id"):
+        if (
+            after.get("streaming_active") is not False
+            or after.get("studio_mode") is not True
+            or after.get("preview_scene_id") != "launch_teaser"
+            or after.get("program_scene_id") != before["program_scene_id"]
+        ):
             return 1
     return 0
 
