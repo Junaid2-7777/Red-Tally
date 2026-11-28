@@ -21,7 +21,7 @@ This roadmap tracks the implementation and the evidence still needed for a judge
 ## 3. Verify producer controls with the model
 
 - **Implemented.** The local console offers AgntID's current task tools to a loopback model. An explicit Program cue can prepare one immutable pending proposal. Send and Withdraw consume that proposal through the same serialized queue. Withdrawal closes the runtime task through the SDK. An uncertain send prompts a fresh state check before further action.
-- **Verified with a local model.** Qwen3-0.6B Q4_K_M completed the producer sequence in three runs against a runtime test double. It also selected the appropriate tool for an alternate take phrasing in separate runs.
+- **Verified in local rehearsal.** Qwen3-0.6B Q4_K_M completed the producer sequence twice with the real OBS bridge and a runtime test double. Independent OBS readback confirmed the withdrawal left Host on Program and the fresh cue put Launch Teaser on Program. The corresponding recording contained Host and Launch Teaser, with zero detected Pricing Rehearsal frames.
 - **Live acceptance.** Use the real model to inspect the buses, stage Pricing Rehearsal, withdraw the pending teaser, and send a fresh teaser. Match the task and bridge operation to the actual Program cut. Record which closure fields the runtime returns.
 
 ## 4. Reproduce the comparisons

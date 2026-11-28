@@ -5,10 +5,11 @@ from collections import deque
 from dataclasses import dataclass
 from typing import Any
 
+import httpx
 import pytest
 
 from red_tally.agent import CueError, CueQueue, LocalModel, ProducerAgent
-from red_tally.agent.model import ModelReply, ToolCall
+from red_tally.agent.model import ModelError, ModelReply, ToolCall
 
 TAKE = "Take Launch Teaser to Program now."
 STANDBY = "Stand by for Launch Teaser."
@@ -275,6 +276,23 @@ async def test_missing_take_response_gets_readback_and_no_retry() -> None:
 def test_local_model_cannot_send_producer_context_to_external_provider() -> None:
     with pytest.raises(ValueError, match="loopback"):
         LocalModel(base_url="https://example.com/v1")
+
+
+@pytest.mark.asyncio
+async def test_server_returning_a_different_model_alias_is_rejected(
+    monkeypatch,
+) -> None:
+    original_client = httpx.AsyncClient
+    response = httpx.MockTransport(
+        lambda _: httpx.Response(200, json={"model": "qwen3-0.6b", "choices": []})
+    )
+    monkeypatch.setattr(
+        httpx,
+        "AsyncClient",
+        lambda **kwargs: original_client(transport=response, **kwargs),
+    )
+    with pytest.raises(ModelError, match="different model alias"):
+        await LocalModel(model="qwen3-4b").reply([], [])
 
 
 @pytest.mark.asyncio

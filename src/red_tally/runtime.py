@@ -321,10 +321,20 @@ async def connect_runtime(settings: RuntimeSettings) -> AsyncIterator[AgntRuntim
 
 
 def _tool_schema(operation: str, schema: Mapping[str, Any]) -> dict[str, Any]:
-    properties = dict(schema.get("properties", {}))
-    for key in _PLATFORM_ARGS:
-        properties.pop(key, None)
-    required = set(schema.get("required", ())) - _PLATFORM_ARGS
+    raw_properties = schema.get("properties", {})
+    raw_required = schema.get("required", ())
+    if (
+        not isinstance(raw_properties, Mapping)
+        or not isinstance(raw_required, (list, tuple))
+        or not all(isinstance(key, str) for key in raw_required)
+    ):
+        raise RuntimeUnavailable(
+            f"AgntID registered an unreadable argument schema for {operation}."
+        )
+    properties = {
+        key: value for key, value in raw_properties.items() if key not in _PLATFORM_ARGS
+    }
+    required = set(raw_required) - _PLATFORM_ARGS
     expected = {"scene_id"} if operation in WRITE_OPERATIONS else set()
     if set(properties) != expected or required != expected:
         raise RuntimeUnavailable(
@@ -333,7 +343,11 @@ def _tool_schema(operation: str, schema: Mapping[str, Any]) -> dict[str, Any]:
     if expected:
         scene = properties["scene_id"]
         values = scene.get("enum", ()) if isinstance(scene, dict) else ()
-        if not isinstance(values, list) or set(values) != SCENE_IDS:
+        if (
+            not isinstance(values, list)
+            or not all(_fixture_id(value) for value in values)
+            or set(values) != SCENE_IDS
+        ):
             raise RuntimeUnavailable(
                 f"AgntID did not preserve the exact fixture scene IDs for {operation}."
             )

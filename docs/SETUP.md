@@ -59,7 +59,7 @@ Use the organizer-provided runtime and onboarding instructions if available. For
    uv run --locked python -m red_tally check-runtime --stage-teaser
    ```
 
-   Check `intent_engine_id` in the output before interpreting task comparisons. The unpaired local runtime acknowledged task open and close and returned a prepared snapshot with engine `disabled`. A prepared snapshot alone does not establish semantic intent enforcement.
+   Check `intent_engine_id` alongside the prepared snapshot when documenting semantic intent enforcement. The unpaired local runtime acknowledged task open and close and returned a prepared snapshot with engine `disabled`.
 
 ## 3. Run the producer console
 

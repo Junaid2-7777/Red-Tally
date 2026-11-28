@@ -100,7 +100,12 @@ class LocalModel:
             ) from error
 
         try:
-            choice = response.json()["choices"][0]
+            payload = response.json()
+            if payload.get("model") != self._model:
+                raise ModelError(
+                    "The local server reported a different model alias. Check RED_TALLY_MODEL and RED_TALLY_MODEL_BASE_URL."
+                )
+            choice = payload["choices"][0]
             if choice.get("finish_reason") == "length":
                 raise ModelError(
                     "The local model ran out of response space. Try a shorter cue."
