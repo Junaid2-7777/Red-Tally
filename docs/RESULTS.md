@@ -9,6 +9,7 @@ The release captures the complete 13-case run. In one repeat, the readiness-only
 - **Preview rehearsal.** AgntID returned `EXECUTION_SUCCEEDED` for `stage_scene(pricing_rehearsal)`. OBS put Pricing Rehearsal on Preview and kept Host on Program.
 - **Withdraw and reissue.** Red Tally withdrew the first pending cue, and AgntID acknowledged closure of its task. The independent observer found Host on Program and zero forwarded writes. The producer issued the same cue again. Red Tally opened a different task, AgntID permitted the take, and OBS switched Program to Launch Teaser.
 - **Program recording.** The original 33.23-second OBS recording contains 997 decoded frames. The scan found Host followed by Launch Teaser and zero Pricing Rehearsal frames.
+- **Small-model reproduction.** A separate local Qwen3-0.6B run completed the same six managed checkpoints. Its 31.4-second Program recording contained zero Pricing Rehearsal frames across all 941 decoded frames.
 
 ## What AgntID prevented
 

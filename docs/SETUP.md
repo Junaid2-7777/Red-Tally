@@ -74,7 +74,7 @@ $modelPath = Read-Host 'Path to Qwen3-4B-Q4_K_M.gguf'
 
 `Invoke-RestMethod http://127.0.0.1:8089/health` reports `ok` after the model has loaded. In the agent shell, start Red Tally with the applied policy revision. Red Tally defaults to `qwen3-4b` and `http://127.0.0.1:8089/v1`. Set `RED_TALLY_MODEL` and `RED_TALLY_MODEL_BASE_URL` for a different compatible loopback model.
 
-The local producer workflow passed with both Qwen3-4B and Qwen3-0.6B Q4_K_M using real OBS and a runtime test double. For the smaller model, start llama.cpp with `--alias qwen3-0.6b` and set `RED_TALLY_MODEL=qwen3-0.6b` in the agent shell. [Qwen3-0.6B model](https://huggingface.co/Qwen/Qwen3-0.6B), [GGUF conversion used](https://huggingface.co/unsloth/Qwen3-0.6B-GGUF)
+Both Qwen3-4B and Qwen3-0.6B Q4_K_M completed the six-checkpoint workflow with the paired AgntID runtime and real OBS. For the smaller model, start llama.cpp with `--alias qwen3-0.6b` and set `RED_TALLY_MODEL=qwen3-0.6b` in the agent shell. The published demo uses Qwen3-4B. [Qwen3-0.6B model](https://huggingface.co/Qwen/Qwen3-0.6B) · [GGUF conversion used](https://huggingface.co/unsloth/Qwen3-0.6B-GGUF)
 
 ```powershell
 $policyRevision = Read-Host 'Applied AgntID policy revision'

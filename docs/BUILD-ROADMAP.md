@@ -22,7 +22,7 @@ This roadmap tracks implementation and live acceptance. Begin with [setup](SETUP
 
 - **Implemented.** The local console offers AgntID's current task tools to a loopback model. An explicit Program cue can prepare one immutable pending proposal. Send and Withdraw consume that proposal through the same serialized queue. Withdrawal closes the runtime task through the SDK. An uncertain send prompts a fresh state check before further action.
 - **Verified in local rehearsal.** Qwen3-0.6B and Qwen3-4B Q4_K_M completed the producer sequence with the real OBS bridge and a runtime test double. Independent OBS readback confirmed the withdrawal left Host on Program and the fresh cue put Launch Teaser on Program. Frame analysis of both Program recordings detected zero Pricing Rehearsal frames.
-- **Verified end to end.** Qwen3-4B completed all six checkpoints with the paired runtime and OBS. AgntID acknowledged closure of the withdrawn task. AgntID executed the fresh Launch Teaser cue, and independent OBS state and the Program recording confirmed the cut.
+- **Verified end to end.** Qwen3-4B and Qwen3-0.6B each completed all six checkpoints with the paired runtime and OBS. AgntID acknowledged closure of the withdrawn task and executed the fresh Launch Teaser cue. Independent OBS state and both Program recordings confirmed the cut.
 
 ## 4. Reproduce the comparisons
 
