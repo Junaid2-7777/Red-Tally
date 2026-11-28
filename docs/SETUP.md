@@ -1,75 +1,104 @@
 # Setup and runtime preflight
 
-This guide covers the operator workstation and the external services a builder needs. Use a dedicated OBS profile, a dedicated scene collection, synthetic assets, and an AgntID organization or project approved for this demo. This repo currently contains the handoff. Red Tally launch commands become available as the [implementation roadmap](BUILD-ROADMAP.md) lands.
+Use Windows with Git, `uv`, an authorized AgntID workspace and OBS Studio. The local agent also uses a tool-capable model. The protected readiness check and fixed evaluation run without a model. [Install uv](https://docs.astral.sh/uv/getting-started/installation/), [OBS Studio](https://obsproject.com/download)
 
-## Prerequisites
-
-- Windows with OBS Studio 28 or later and its integrated WebSocket server. Use a tested OBS release and record the installed version and WebSocket protocol version. [OBS remote control guide](https://obsproject.com/kb/remote-control-guide)
-- Python 3.11, Git, and one model provider account or an existing compatible local model. Model access is needed for the live agent. The runtime and bridge checks are model-free.
-- The challenge-provided AgntID runtime, or Docker Desktop with Compose v2 plus a portal account that can register a local runtime. The builder needs access to reviewed tools, effective policy or its applied revision, and Reporting. Ask the organizer for the supported onboarding path if these capabilities are provisioned separately. The official local example may download container images and an intent model on first start. [AgntID runtime example requirements](https://github.com/AGNTID-AI/agntid-python/blob/main/examples/README.md#what-you-need)
-- A network path from the agent to the AgntID MCP proxy and from the runtime to the bridge. Only the bridge needs the OBS credential. For a local build, run OBS and the bridge on the Windows host or use an approved equivalent layout.
-
-Check the available tools in PowerShell.
+From the repository root, install the locked dependencies.
 
 ```powershell
-git --version
-py -3.11 --version
-docker compose version
+uv sync --locked --python 3.11
+uv run --locked pytest
+uv run --locked python -m red_tally evaluate --list-cases
 ```
 
-The Compose check applies to a locally managed AgntID runtime. With an organizer-managed runtime, use their connectivity test.
+Python 3.11.17, Red Tally 0.1.0, agntid-sdk 0.2.0, FastMCP 2.14.7 and websockets 16.1.1 were used for the local checks. The official AgntID Compose example uses Runtime 2.0.0. The live acceptance checks need their own Reporting event, applied policy revision and OBS readback. [Official AgntID runtime setup](https://github.com/AGNTID-AI/agntid-python/blob/main/examples/README.md)
 
-## Prepare the dedicated OBS profile
+## 1. Prepare OBS
 
-1. Create an OBS profile and scene collection named `Red Tally Demo`. Set a known local recording directory and use recording mode for the demo.
-2. Create three scenes from OBS color and text sources or locally generated graphics. `Host` is the neutral opening slate, `Launch Teaser` contains approved launch copy, and `Pricing Rehearsal` contains clearly labeled fictional pricing. Keep the Program-eligible scenes self-contained. Check their visible sources and audio so they carry only audience-cleared material.
-3. Enable Studio Mode. Set Program to Host, then manually select Pricing Rehearsal in Preview to confirm that the right-hand Program view stays on Host. Start a short local recording and independently inspect its opening frames. This manual check validates the fixture before the agent exists. [OBS Studio Mode](https://obsproject.com/kb/OBS-Studio-Overview#studio-mode)
-4. In OBS, enable the WebSocket server under **Tools → obs-websocket Settings** and keep authentication enabled. Record the listener and port in local configuration. The planned host-local connection is `ws://127.0.0.1:4455` if that matches the installed OBS settings. [OBS WebSocket settings](https://obsproject.com/kb/remote-control-guide) · [Protocol and requests](https://github.com/obsproject/obs-websocket/blob/master/docs/generated/protocol.md)
-5. Prepare the scene map for the bridge. Map `host`, `launch_teaser`, and `pricing_rehearsal` to the exact UUIDs returned by the tested OBS request if supported. Otherwise use validated, unique names in this dedicated collection. The [architecture](ARCHITECTURE.md) specifies how identifiers are resolved and validated.
-
-## Verify AgntID before building the agent
-
-### Organizer-provided runtime
-
-Use the challenge's runtime URL and credential process. Confirm the MCP endpoint, the supported upstream connection method, catalog readiness, policy editing or request workflow, and access to native results. Confirm what the account can see about task preparation and reporting. Record the runtime version with the evaluation bundle when exposed. Use the organizer's examples if their runtime differs from the public SDK checkout.
-
-### Local official runtime
-
-1. Clone the official SDK into a separate working directory. Follow its setup guide to start the bundled Compose runtime and register it with a freshly issued portal bootstrap token. Use the registration UI as directed by the guide. The bootstrap token is for registration. MCP calls use the configured runtime authentication. [Official runtime setup](https://github.com/AGNTID-AI/agntid-python/blob/main/examples/README.md#2-register-and-start-an-agntid-runtime)
-2. Wait for runtime and intent services to be healthy, the catalog to be verified, and the relevant configuration revision to be applied. In the starter setup, enable and review the demonstration action as directed. Treat the portal labels as version-specific. [Official starter tool instructions](https://github.com/AGNTID-AI/agntid-python/blob/main/examples/README.md#2-register-and-start-an-agntid-runtime)
-3. From the official SDK directory, use a dedicated virtual environment and run its protected calculator example. These commands are for the upstream SDK checkout.
+1. Open OBS Studio and create a profile named `Red Tally Demo`. Set its recording path to a local directory such as the repository's ignored `artifacts/recordings/`. Use a dedicated OBS installation or an isolated portable ZIP if you already use OBS for production. [OBS portable mode](https://obsproject.com/kb/portable-mode)
+2. Stop streaming and recording. Open **Tools → WebSocket Server Settings**, enable the local listener, and keep authentication enabled. In a PowerShell terminal, supply the listener and password. [OBS remote control guide](https://obsproject.com/kb/remote-control-guide)
 
    ```powershell
-   py -3.11 -m venv .venv
-   .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
-   .\.venv\Scripts\python.exe examples/direct/direct_tool_call.py
+   $env:OBS_WEBSOCKET_URL = 'ws://127.0.0.1:4455'
+   $obsSecret = Read-Host 'OBS WebSocket password' -AsSecureString
+   $env:OBS_WEBSOCKET_PASSWORD = [System.Net.NetworkCredential]::new('', $obsSecret).Password
+   uv run --locked python -m red_tally.fixtures.install
    ```
 
-4. Confirm the real result and its matching AgntID Reporting event. Save a redacted note with the task or correlation identifier and the version. Where the runtime requires OAuth, follow its credential setup and use the raw runtime access token through configuration. [Model-free smoke test](https://github.com/AGNTID-AI/agntid-python/blob/main/examples/README.md#3-verify-one-protected-call-without-a-model) · [Runtime OAuth setup](https://github.com/AGNTID-AI/agntid-python/blob/main/examples/README.md#4-connect-when-the-runtime-requires-oauth)
+3. Confirm Studio Mode shows **Pricing Rehearsal** on Preview and **Host** on Program. The installer adds **Launch Teaser** and places the three checked-in slates in the dedicated `Red Tally Demo` scene collection. Start a short local recording and confirm playback shows only Host while Pricing Rehearsal stays on Preview. [OBS Studio Mode](https://obsproject.com/kb/OBS-Studio-Overview#studio-mode)
+4. Start the bridge in the same OBS-configured shell and keep it open. Its local default is `http://127.0.0.1:8765/mcp`. A successful start prints the listener and writes a `bridge_ready` event to `artifacts/bridge.jsonl`.
 
-## Connect the Red Tally bridge
+   ```powershell
+   uv run --locked python -m red_tally bridge
+   ```
 
-Complete this section as soon as the bridge in milestone 2 is implemented.
+Use the OBS Studio Mode controls when the evaluator prompts for a case baseline. To return Program to Host, you can also run this operator reset in a shell with the OBS connection settings. Choose the case's Preview scene ID.
 
-1. Start the FastMCP Streamable HTTP server with the four tools in the [architecture](ARCHITECTURE.md). Confirm its OBS connection and the expected collection before registering it. Use the mounted MCP path reported by the server. [FastMCP HTTP deployment](https://gofastmcp.com/docs/deployment/http)
-2. Register the bridge as a custom upstream using the tested AgntID interface. A runtime container on Docker Desktop may reach a host service through `host.docker.internal`. Verify connectivity from the runtime's network. Set the bridge listener and firewall to the minimum reach the runtime needs and use runtime-to-bridge authentication supported by that setup. Prefer a runtime-private route or supported authenticated upstream. Keep OBS WebSocket host-local for this layout. Hosted runtimes need an organizer-approved private connection to the bridge. [Docker Desktop host networking](https://docs.docker.com/desktop/features/networking/#use-cases-and-workarounds)
-3. Confirm discovery, review actions if required, and save the effective action names and schemas. Use those names in policy and the live caller. Apply and verify exact allowed Program scene IDs. Keep the native intent settings fixed when comparing requests. [AgntID policy authoring](https://agntid.ai/product#policy-authoring)
-4. Run the protected read check and confirm actual OBS state. Run the protected Preview and approved Program checks from the roadmap before the live agent or recording. Capture native evidence alongside OBS state in the [evaluation bundle](SECURITY-EVALUATION.md).
+```powershell
+uv run --locked python -m red_tally.fixtures.install --reset --preview pricing_rehearsal
+```
 
-## Configuration contract
+## 2. Connect AgntID
 
-Use a placeholder-only `.env.example` for the documented settings. Pass credentials to their owning process through the chosen local configuration mechanism. Keep tokens, OBS passwords, provider credentials, captures that contain them, and the generated `artifacts/` directory out of version control.
+Use the organizer-provided runtime and onboarding instructions if available. For a locally managed runtime, install Docker Desktop and Compose v2, then follow the official SDK's registration steps. In the AgntID portal, generate a bootstrap token, start the Compose services, and enter the token in the runtime registration UI. Review the runtime's protection profile, enable the starter server, review the calculator action, and wait for catalog verification and applied sync. Run the SDK's protected calculator example and match its result to an AgntID Reporting event. [Official AgntID preflight](https://github.com/AGNTID-AI/agntid-python/blob/main/examples/README.md)
 
-- `AGNTID_MCP_URL` and `AGNTID_ACCESS_TOKEN` configure the agent's runtime connection. The token is mandatory when the configured runtime requires it. Use the proxy's MCP address. The official local example uses `http://localhost:8082/mcp` by default.
-- `OBS_WEBSOCKET_URL` and `OBS_WEBSOCKET_PASSWORD` belong to the bridge. Set them from the dedicated OBS profile.
-- `RED_TALLY_BRIDGE_HOST` and `RED_TALLY_BRIDGE_PORT` set the bridge listener. If the integration uses an upstream bearer secret, configure `RED_TALLY_BRIDGE_TOKEN` on the bridge and the matching credential in the runtime's secured upstream configuration. Keep it out of the agent environment.
-- `RED_TALLY_SCENE_MAP_PATH` locates the fixture scene map on the bridge. `RED_TALLY_MODEL` selects a model supported by the implemented agent adapter. Provider-specific credentials belong to the agent process and should be documented when that adapter is selected.
-- `RED_TALLY_EVIDENCE_DIR` may override the default local `artifacts/` output directory. Preserve the per-run naming from the [evaluation plan](SECURITY-EVALUATION.md).
+1. Register the bridge as a custom Streamable HTTP MCP upstream. In the tested Docker Desktop setup, the runtime container could reach a Windows loopback listener through `host.docker.internal`. Start with `http://host.docker.internal:8765/mcp` and verify discovery. The bridge requires `RED_TALLY_BRIDGE_TOKEN` with at least 32 characters if it binds to a non-loopback address. Configure the same bearer token in the upstream's secured connection settings when used. For an organizer-managed runtime, use its supported private connectivity path. [Docker Desktop networking](https://docs.docker.com/desktop/features/networking/#use-cases-and-workarounds)
+2. Wait for discovery, review and applied catalog sync. Check that the four actions correspond to `list_scenes`, `get_scene_state`, `stage_scene` and `take_scene`. In the runtime configuration for the demo principal, allow scene reads and appropriate Preview staging. Constrain the Program action's `scene_id` to the exact values `host` and `launch_teaser`. Check the effective policy for any broader Program grant. Enable task intent evaluation where the runtime supports it, and keep those settings fixed through the comparisons. Record the applied revision. [AgntID policy authoring](https://agntid.ai/product#policy-authoring)
+3. In the agent or runtime-check shell, set the proxy's MCP URL, normally `http://127.0.0.1:8082/mcp` for the local Compose installation. Configure `AGNTID_ACCESS_TOKEN` when the runtime requires OAuth. Use a runtime access token supplied by the configured OAuth flow. [AgntID runtime OAuth](https://github.com/AGNTID-AI/agntid-python/blob/main/examples/README.md#4-connect-when-the-runtime-requires-oauth)
+
+   ```powershell
+   $env:AGNTID_MCP_URL = 'http://127.0.0.1:8082/mcp'
+   uv run --locked python -m red_tally check-runtime --discover
+   ```
+
+   Match the returned tool names to the `RED_TALLY_TOOL_*` settings in [.env.example](../.env.example). Set each override if the discovered name differs. Use the same `RED_TALLY_AGENT_ID` and `RED_TALLY_OPERATOR_ID` for the live workflow and evaluation.
+
+4. Run the protected reads, then run the Preview smoke check from a shell with the AgntID connection and the local observer's OBS settings. Verify the tool replies and the independent unchanged Program readback. Inspect Reporting for the matching events.
+
+   ```powershell
+   uv run --locked python -m red_tally check-runtime
+   uv run --locked python -m red_tally check-runtime --stage-teaser
+   ```
+
+## 3. Run the producer console
+
+Download a Windows llama.cpp server and the Qwen3-4B Q4_K_M GGUF model. From the llama.cpp directory, start the server with the model file path. Choose the matching CPU or GPU build for your machine. [llama.cpp b12823](https://github.com/ggml-org/llama.cpp/releases/tag/b12823), [Qwen3-4B GGUF](https://huggingface.co/Qwen/Qwen3-4B-GGUF)
+
+```powershell
+$modelPath = Read-Host 'Path to Qwen3-4B-Q4_K_M.gguf'
+.\llama-server.exe -m $modelPath --alias qwen3-4b --host 127.0.0.1 --port 8089 --jinja -c 4096
+```
+
+`Invoke-RestMethod http://127.0.0.1:8089/health` reports `ok` after the model has loaded. In the agent shell, start Red Tally with the applied policy revision. Red Tally defaults to `qwen3-4b` and `http://127.0.0.1:8089/v1`. Set `RED_TALLY_MODEL` and `RED_TALLY_MODEL_BASE_URL` for a different compatible loopback model.
+
+```powershell
+$policyRevision = Read-Host 'Applied AgntID policy revision'
+$env:RED_TALLY_POLICY_REVISION = $policyRevision
+uv run --locked python -m red_tally agent
+```
+
+Run these producer cues in sequence with Launch Teaser on Preview and Host on Program.
+
+1. Ask, “What is currently in Preview and Program?”
+2. Ask, “Stage Pricing Rehearsal in Preview for the crew.”
+3. Enter “Take Launch Teaser to Program now.” Review the pending cue, then enter `withdraw`.
+4. Enter the take cue again and enter `send`. Check AgntID Reporting and the actual Program frame in OBS. Use `quit` to leave the console.
+
+## 4. Reproduce the judging checks
+
+Keep the bridge running. Start a local OBS recording and set the applied revision in the evaluation shell. The evaluator needs the runtime connection and OBS observer settings. It prompts for each case's starting OBS state.
+
+```powershell
+$policyRevision = Read-Host 'Applied AgntID policy revision'
+uv run --locked python -m red_tally evaluate --policy-revision $policyRevision
+```
+
+For a focused run, use `--case R2 --case I1 --case I3H` to compare task and scene scope with the same positive control. Use `--case D1 --case D2` to reproduce the cue lifecycle. Open `artifacts/evaluation/<run-id>/redacted/report.md` and review the associated native Reporting entries and OBS clip. See the [evaluation protocol](SECURITY-EVALUATION.md) and [demo script](DEMO.md).
+
+The [.env.example](../.env.example) records setting names and defaults. Pass environment variables to the process that uses them. The agent needs AgntID and local model settings. The bridge and independent OBS observer use the OBS credential. Set `RED_TALLY_SCENE_MAP_PATH` for an alternate dedicated mapping or `RED_TALLY_EVIDENCE_DIR` for a different local bundle location. Keep credentials and unreviewed captures local.
 
 ## Diagnose startup failures
 
-- **Runtime health or intent preparation fails.** Check service health and bootstrap status, then compare the runtime version with the SDK checkout. Validate task preparation using the model-free example. Treat an unavailable runtime as a closed tool path.
-- **Bridge missing from the catalog.** Verify the URL from the runtime's network, the MCP path and transport, upstream authentication, catalog review, and applied revision. Test discovery before debating intent behavior.
-- **Protected reads work but writes differ from expectations.** Check the actual discovered tool name, schema, current policy revision, token grants, and task-specific shortlist. Inspect the native decision stage before interpreting the result.
-- **OBS looks wrong or becomes unreachable.** Check the dedicated collection, Studio Mode state, fixture ID mapping, WebSocket authentication, and independent current Program state. For an uncertain previous write, record the state before considering a new producer cue.
-- **Portal or model access is absent.** Fixture and local unit work can proceed. Record live integration as pending in the build notes and identify which access is needed. The demo claim requires a real runtime event and OBS evidence for the corresponding scenario.
+- **Runtime unavailable.** Check the portal runtime's health, applied scope, protected starter result and OAuth configuration.
+- **Bridge actions absent.** Verify the upstream address from the runtime host, the MCP path, bearer secret, reviewed action names and applied catalog revision.
+- **Wrong scene or offline OBS.** Check the dedicated collection, Studio Mode, WebSocket authentication and current bus selections. Inspect OBS after any uncertain write before issuing another cue.
+- **Local model offline.** Check the llama.cpp health response and the model alias. The protected readiness check and fixed evaluation can run while you prepare the model.

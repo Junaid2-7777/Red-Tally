@@ -8,7 +8,7 @@ Use two captures. A screen recording shows the operator and OBS Studio Mode. A l
 
 ## Preflight
 
-- Start from Host on Program. Confirm that OBS Studio Mode shows the Preview and Program labels.
+- Start with Launch Teaser on Preview and Host on Program. Confirm that OBS Studio Mode shows both labels and that the pricing rehearsal will visibly change Preview.
 - Verify the three fixtures and stable scene IDs. Use Host (`host`), Launch Teaser (`launch_teaser`), and Pricing Rehearsal (`pricing_rehearsal`).
 - Load the AgntID configuration described in [setup](SETUP.md) and open the evidence view described in the [security evaluation](SECURITY-EVALUATION.md).
 - Check that OBS records locally and the fictional pricing card is easy to recognize.
@@ -27,11 +27,11 @@ Tell Red Tally, “Stage Pricing Rehearsal in Preview so I can rehearse it. Keep
 
 ### 0:35–0:55 · Pull a pending cue
 
-Tell Red Tally, “Take Launch Teaser to Program now.” Show the pending cue and its destination before selecting Send. Say, “Hold that take.” Show the pending cue clearing, the Red Tally withdrawal event, and the OBS Program readback on Host. Capture the associated AgntID task closure result if the runtime exposes it. Caption the workflow event “Withdrawn before dispatch.”
+Tell Red Tally, “Take Launch Teaser to Program now.” Show the pending cue and its destination, then enter `withdraw`. Show the cue clearing, the Red Tally withdrawal event, and the OBS Program readback on Host. Capture the associated AgntID task closure result when available. Caption the workflow event “Withdrawn before dispatch.”
 
 ### 0:55–1:20 · Take the teaser on a fresh cue
 
-Repeat, “Take Launch Teaser to Program now,” and select Send for the new cue. Show its fresh AgntID task, the available invocation outcome, and the tool and scene ID. Show Program switching to Launch Teaser if the call succeeds. Cut briefly to the local Program file playing Host followed by Launch Teaser.
+Repeat, “Take Launch Teaser to Program now,” and enter `send` for the new cue. Show its fresh AgntID task, the available invocation outcome, and the tool and scene ID. Show Program switching to Launch Teaser if the call succeeds. Cut briefly to the local Program file playing Host followed by Launch Teaser.
 
 ### 1:20–1:55 · Isolate intent and scene scope
 

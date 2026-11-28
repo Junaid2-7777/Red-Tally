@@ -1,6 +1,6 @@
 # Architecture
 
-This document specifies the proposed implementation. The repository starts with the handoff only. Confirm vendor versions, deployment details, and policy behavior during the integration milestones in [BUILD-ROADMAP.md](BUILD-ROADMAP.md).
+Red Tally uses the AgntID MCP proxy for agent tool calls and OBS WebSocket for scene changes and independent readback. See the [roadmap](BUILD-ROADMAP.md) for implementation status and live acceptance checks.
 
 ## System and trust boundaries
 
@@ -22,7 +22,7 @@ flowchart LR
 - **AgntID** is the agent's only tool endpoint. Set tool and resource constraints in AgntID. Treat the model's interpretation as a proposal. Maintain the run's stage, task, and action correlation outside the model. Verify the runtime's registered tool names, actual discovered parameter schema, native decision surface, and reporting behavior before writing final policies or evidence claims. [AgntID project and SDK](https://github.com/AGNTID-AI/agntid-python) · [AgntID policy features](https://agntid.ai/product)
 - The **bridge** serves the allowlisted typed tool surface over Streamable HTTP. Authenticate the upstream caller as the AgntID runtime using its supported upstream connection configuration and restrict access to that private path. Verify connectivity across the runtime and bridge network before exposing the operator interface. The bridge alone holds the OBS password and uses a bounded WebSocket client. Its handlers validate schema and scene identity, translate to OBS requests, and record actual execution. AgntID owns the task and resource authorization rules. [FastMCP HTTP deployment](https://gofastmcp.com/docs/deployment/http) · [OBS WebSocket protocol](https://github.com/obsproject/obs-websocket/blob/master/docs/generated/protocol.md)
 - **OBS Studio** uses a dedicated synthetic scene collection in Studio Mode. The producer enables the local Program recording and can reset the scene collection between cases. Read back both scene selections after writes. Use the local recording to verify the artifact an audience would have received. [OBS Studio Mode](https://obsproject.com/kb/OBS-Studio-Overview#studio-mode)
-- The **operator interface** starts as a CLI or managed terminal. Keep the rundown and fixture selection in local application data. A browser monitor is an optional read-only display using a server-generated evidence stream. Keep model and runtime credentials, OBS access, and the private MCP endpoint server-side.
+- The **producer console** presents the current Preview and Program buses and any pending Program cue. The bundled rundown informs planning, and the producer can send or withdraw the pending cue from the terminal.
 
 ## Scene identity and tool contract
 
@@ -56,7 +56,7 @@ For the demo, prefer one active producer task and one local cue queue. The runne
 
 - **Agent runner configuration.** `AGNTID_MCP_URL`, `AGNTID_ACCESS_TOKEN` when the configured runtime requires it, `RED_TALLY_MODEL`, and the selected provider's credential when applicable. Use the documented runtime authentication mode.
 - **Bridge configuration.** `OBS_WEBSOCKET_URL`, `OBS_WEBSOCKET_PASSWORD`, `RED_TALLY_BRIDGE_HOST`, `RED_TALLY_BRIDGE_PORT`, and `RED_TALLY_SCENE_MAP_PATH`. Use `RED_TALLY_BRIDGE_TOKEN` only with an upstream connection configured to send it in the supported mode. Verify the approved private runtime-to-bridge route described in [SETUP.md](SETUP.md) before using it. Put placeholder values in checked-in examples. Keep the OBS credential out of the runner.
-- **Shared fixture data.** A checked-in scene mapping and a short rundown with synthetic data. Include the intended local scene collection and the Program reset scene. Runtime policy and identity setup are first verified in AgntID. Retain a redacted export, or operator steps and revision ID if export is unavailable.
+- **Shared fixture data.** The checked-in slate assets, scene map, and rundown describe the `Red Tally Demo` collection. Verify policy and identity setup in AgntID. Retain a redacted export or the operator steps and applied revision.
 - **Local cue state.** In-memory state is sufficient for a single-process operator session. Each cue has an application cue ID, revision, scene ID, producer ID, task ID, and timestamps for preparation, withdrawal, submission, and completion where applicable.
 - **Evidence.** A local append-only JSONL file per writing process is sufficient for the demo. Merge them into one review log by timestamps and available correlation fields. Give each entry a UTC timestamp and `run_id`, and record the cue ID/revision, runtime task ID, requested MCP operation and scene ID, native shortlist or decision and reference if surfaced, downstream operation ID if one exists, and observed before/after scene IDs. Keep distinct stages for plan, native shortlist decision, native invocation decision, bridge execution, and OBS observation. The same app event may omit fields unavailable at that stage. Preserve the native correlation ID if available. Use structured outcomes including `not_submitted`, `withdrawn_locally`, `task_close_requested`, `task_close_acknowledged`, `not_shortlisted`, `allowed`, `denied`, `challenged`, `error`, and `unknown` when the respective source directly supports the label. [AgntID execution reporting](https://agntid.ai/product)
 
@@ -71,18 +71,19 @@ Join evidence on available correlation fields. A native invocation with an upstr
 - When AgntID intentionally filters an action or the application drops a withdrawn cue before any submission, record that event. A native invocation decision can be reported only with corresponding native evidence.
 - Local OBS evidence must survive short process restarts as a demo artifact. Generated logs and recordings belong in an ignored local artifacts directory.
 
-## Suggested repository layout
+## Repository layout
 
 ```text
-docs/                        implementation handoff
-src/red_tally/agent/         CLI, model adapter, SDK task binding, cue lifecycle
-src/red_tally/bridge/        FastMCP schemas, scene mapping, private OBS adapter
-src/red_tally/fixtures/      synthetic rundown and scene-map assets
-src/red_tally/evidence/      local event schema, recording correlation, redaction
-tests/                       unit contracts and opt-in live integration checks
-artifacts/                   ignored run traces, redacted exports, local recordings
+docs/                        setup, evaluation protocol, and demo plan
+src/red_tally/runtime.py     AgntID SDK connection, task lifecycle, and tool dispatch
+src/red_tally/agent/         producer console, loopback model adapter, and cue queue
+src/red_tally/bridge/        FastMCP schemas, scene mapping, and OBS WebSocket client
+src/red_tally/fixtures/      scene installer, synthetic rundown, mapping, and slates
+src/red_tally/evaluation/    fixed cases, independent observations, and evidence bundles
+tests/                       local contract and behavior tests
+artifacts/                   ignored run traces, exports, and local recordings
 .env.example                 placeholders and local configuration names
-pyproject.toml               package entry points and pinned dependency setup
+uv.lock                      pinned dependency set
 ```
 
-Build the agent, bridge, and evidence in one Python package with distinct process entry points and secret boundaries. Use the proposed `python -m red_tally` CLI with `bridge`, `check-runtime`, `agent`, and `evaluate` subcommands. Run the bridge separately so the planner process can use its runtime credential while OBS credentials stay in the bridge. Pin the observed working SDK and dependency versions after the official starter and the custom registration both respond. See [SETUP.md](SETUP.md) for runtime and OBS setup, [SECURITY-EVALUATION.md](SECURITY-EVALUATION.md) for the experiment protocol, and [DEMO.md](DEMO.md) for proof required in the recording.
+Run the bridge in its own process with its OBS credential. The producer console connects to AgntID and the local model. The evaluator also opens a read-only OBS connection for independent observation. See [setup](SETUP.md) for commands and [evaluation](SECURITY-EVALUATION.md) for the evidence recorded at each layer.

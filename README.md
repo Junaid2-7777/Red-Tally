@@ -4,6 +4,11 @@
 
 Red Tally builds on OBS Studio Mode. Preview is the crew’s monitor. Program is the feed viewers receive. The agent proposes tool calls from an AgntID task-scoped catalog. AgntID governs execution, and the producer has a chance to withdraw each pending Program cue before dispatch.
 
+<p>
+  <img src="src/red_tally/fixtures/slates/pricing_rehearsal.png" width="48%" alt="Fictional Pricing Rehearsal slate for crew Preview">
+  <img src="src/red_tally/fixtures/slates/launch_teaser.png" width="48%" alt="Launch Teaser slate cleared for the Program recording">
+</p>
+
 ## Run the fixture
 
 Install Python 3.11, `uv`, and OBS Studio. The [setup guide](docs/SETUP.md) covers the dedicated OBS collection, local recording, and AgntID registration. It also explains how to configure the private bridge and the exact Program scene scope.
