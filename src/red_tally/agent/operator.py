@@ -40,6 +40,13 @@ _TOOL_DESCRIPTIONS = {
 _MAX_MODEL_TURNS = 3
 _MAX_TOOL_CALLS = 5
 _CONTROL_CHARACTERS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
+_BUS_WORD = re.compile(r"\b(?:preview|program)\b", re.IGNORECASE)
+_READ_WORD = re.compile(
+    r"\b(?:what|which|read|inspect|report|status|state)\b", re.IGNORECASE
+)
+_SCENE_COMMAND = re.compile(
+    r"\s*(?:please\s+)?(?:bring up|stage|show|put|take|rehearse)\b", re.IGNORECASE
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,6 +104,16 @@ class ProducerAgent:
             if self.cues.pending is not None:
                 raise CueError("Send or withdraw the pending Program cue first.")
             target = explicit_program_target(brief)
+            write_scope = _write_scope(brief, target)
+            read_buses = bool(
+                not write_scope and _BUS_WORD.search(brief) and _READ_WORD.search(brief)
+            )
+            if not write_scope and not read_buses and _SCENE_COMMAND.match(brief):
+                self._record(
+                    "clarification_requested",
+                    reason="explicit scene and destination needed",
+                )
+                return "Which scene and destination did you mean, Preview or Program?"
             task = await self._runtime.open_task(brief)
             try:
                 self._record(
@@ -116,7 +133,13 @@ class ProducerAgent:
                         scene_id=target,
                     )
                     return "AgntID did not shortlist a Program take for this task."
-                return await self._plan(task, brief, program_target=target)
+                return await self._plan(
+                    task,
+                    brief,
+                    program_target=target,
+                    write_scope=write_scope,
+                    read_buses=read_buses,
+                )
             finally:
                 if self.cues.pending is None:
                     await self._close_task(task)
@@ -167,7 +190,13 @@ class ProducerAgent:
             return f"Cue withdrawn before dispatch.\n{closure}\n{observed}"
 
     async def _plan(
-        self, task: RuntimeTask, brief: str, *, program_target: str | None
+        self,
+        task: RuntimeTask,
+        brief: str,
+        *,
+        program_target: str | None,
+        write_scope: str | None,
+        read_buses: bool,
     ) -> str:
         tool_specs = {
             tool.operation: {
@@ -181,12 +210,17 @@ class ProducerAgent:
             for tool in task.tools
             if tool.operation in _TOOL_DESCRIPTIONS
         }
-        write_scope = _write_scope(brief, program_target)
         offered = {
             operation: spec
             for operation, spec in tool_specs.items()
             if operation in _READS or operation == write_scope
         }
+        model_brief = brief
+        if read_buses:
+            model_brief = (
+                "Read the current OBS Preview and Program buses, then report their scenes. "
+                f"Producer request: {brief}"
+            )
         messages: list[dict[str, Any]] = [
             {
                 "role": "system",
@@ -203,17 +237,21 @@ class ProducerAgent:
                     f"Rundown:\n{self._rundown}"
                 ),
             },
-            {"role": "user", "content": brief},
+            {"role": "user", "content": model_brief},
         ]
         remaining = _MAX_TOOL_CALLS
         result_note = ""
         for _ in range(_MAX_MODEL_TURNS):
             reply = await self._model.reply(messages, list(offered.values()))
             if not reply.calls:
+                if write_scope == "take_scene":
+                    return "The model did not propose the requested Program cue. Please try a fresh Take cue."
+                if write_scope == "stage_scene":
+                    return "The model did not propose a Preview change. Please restate the scene and destination."
+                if read_buses:
+                    return "The model did not request a live OBS read. Please try asking for the current scene state."
                 if result_note:
                     return result_note
-                if program_target is not None:
-                    return "The model did not propose the requested Program cue. Please try a fresh Take cue."
                 return (
                     reply.text.strip()
                     or "State a scene and its destination, Preview or Program."
@@ -260,6 +298,8 @@ class ProducerAgent:
                     result_note = (
                         f"{_invocation_note(result)}\n{self._state_note(result)}"
                     )
+                    if read_buses:
+                        return result_note
             if remaining == 0:
                 break
         return (
@@ -386,7 +426,7 @@ def _write_scope(brief: str, program_target: str | None) -> str | None:
         return "take_scene"
     preview_intent = re.search(r"\bpreview\b", brief, re.IGNORECASE)
     stage_intent = re.match(
-        r"\s*(?:please\s+)?(?:stage|put|show|rehearse)\b", brief, re.IGNORECASE
+        r"\s*(?:please\s+)?(?:stage|put|rehearse)\b", brief, re.IGNORECASE
     )
     standby = re.match(r"\s*stand\s*by\b", brief, re.IGNORECASE)
     if (preview_intent and stage_intent) or standby:

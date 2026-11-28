@@ -100,7 +100,12 @@ class LocalModel:
             ) from error
 
         try:
-            message = response.json()["choices"][0]["message"]
+            choice = response.json()["choices"][0]
+            if choice.get("finish_reason") == "length":
+                raise ModelError(
+                    "The local model ran out of response space. Try a shorter cue."
+                )
+            message = choice["message"]
             text = message.get("content") or ""
             if not isinstance(text, str):
                 raise TypeError("content must be text")

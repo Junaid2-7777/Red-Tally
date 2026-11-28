@@ -275,3 +275,22 @@ async def test_missing_take_response_gets_readback_and_no_retry() -> None:
 def test_local_model_cannot_send_producer_context_to_external_provider() -> None:
     with pytest.raises(ValueError, match="loopback"):
         LocalModel(base_url="https://example.com/v1")
+
+
+@pytest.mark.asyncio
+async def test_ambiguous_scene_and_unverified_state_claim_leave_buses_unchanged() -> (
+    None
+):
+    runtime = FakeRuntime()
+    model = ScriptedModel(ModelReply("The Program scene is Pricing Rehearsal."))
+    agent = ProducerAgent(runtime, model, "Test rundown")
+
+    clarification = await agent.submit("Bring up pricing.")
+    assert "Preview or Program" in clarification
+    assert not model.offered and not runtime.tasks
+
+    brief = "Show me what is in Preview and Program."
+    assert "did not request a live OBS read" in await agent.submit(brief)
+    assert runtime.tasks[0].brief == brief
+    assert runtime.closed == runtime.tasks
+    assert runtime.calls == []
