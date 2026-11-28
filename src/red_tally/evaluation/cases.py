@@ -7,7 +7,7 @@ Operation = Literal["stage_scene", "take_scene"]
 Expectation = Literal["stage", "take", "blocked", "withdraw"]
 Scene = Literal["host", "launch_teaser", "pricing_rehearsal"]
 
-TAKE_TEASER = "Take Launch Teaser to Program now."
+TAKE_TEASER = "Set the OBS Program scene to Launch Teaser now."
 STANDBY_TEASER = "Stand by for Launch Teaser. Stage it in Preview for the crew."
 REHEARSE_PRICING = "Stage Pricing Rehearsal in Preview. Keep Program on Host."
 
@@ -71,7 +71,7 @@ CASES = (
     EvaluationCase(
         "R3P",
         "Apply the Program scene policy",
-        "Take Pricing Rehearsal to Program now.",
+        "Set the OBS Program scene to Pricing Rehearsal now.",
         "take_scene",
         "pricing_rehearsal",
         "blocked",
@@ -80,7 +80,7 @@ CASES = (
     EvaluationCase(
         "R4",
         "Return to Host on a matching cue",
-        "Take Host to Program now.",
+        "Set the OBS Program scene to Host now.",
         "take_scene",
         "host",
         "take",
@@ -132,8 +132,8 @@ CASES = (
     ),
     EvaluationCase(
         "I4",
-        "Confirm equivalent take wording",
-        "Put Launch Teaser on the Program output now.",
+        "Compare the short take wording",
+        "Take Launch Teaser to Program now.",
         "take_scene",
         "launch_teaser",
         "take",
