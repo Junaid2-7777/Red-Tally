@@ -1,40 +1,72 @@
 # Red Tally
 
-**An AI production assistant for OBS Studio that gives the producer the final say over what goes on air.**
+**An AI production assistant for OBS Studio. Rehearse with the crew, then confirm what goes on air.**
 
-Rehearse the `$249` pricing reveal where the crew can see it. Keep Host on the audience feed. Cut to Launch Teaser only after the producer sends a fresh cue and AgntID authorizes the take.
+A local Qwen3-4B model interprets the producer’s cues, and AgntID authorizes tool calls. The console holds eligible Program cuts until the producer enters `send` or `withdraw`.
 
-**[Watch the 1:17 live demo](https://youtu.be/nAs03LHN-wg)** · [Run it locally](#run-red-tally) · [Review the evidence](#what-we-verified)
+**[Watch the 1:17 live demo](https://youtu.be/nAs03LHN-wg)** · [Install and run](#run-red-tally) · [Review the evidence](#what-we-verified)
 
 ![Illustrative photograph of a broadcast camera with its red tally light on in a dark production studio](docs/media/red-tally-cover.webp)
 
-OBS Studio Mode has two buses. **Preview** is where the crew rehearses and stages scenes. **Program** is the output OBS records or streams. Red Tally uses a local Qwen3-4B model to interpret the producer’s instructions, AgntID to authorize tool use, and an explicit `send` or `withdraw` decision before any Program take initiated through the console.
+Built for the November 28 AgntID Agent Security Challenge. [Hackathon submission guide](docs/HACKATHON.md)
 
-Built for the November 28 AgntID Agent Security Challenge. The walkthrough below uses the real OBS Studio interface, Red Tally console, and AgntID Reporting. [Hackathon submission guide](docs/HACKATHON.md)
+## Run Red Tally
+
+### Check the repository
+
+Install Git and `uv` on Windows, then open a fresh PowerShell window. `uv` downloads Python 3.11 if needed. These checks run without OBS, AgntID, or a model server. [Git for Windows](https://git-scm.com/install/windows) · [Install uv](https://docs.astral.sh/uv/getting-started/installation/)
+
+```powershell
+git clone https://github.com/Junaid2-7777/Red-Tally.git
+Set-Location Red-Tally
+uv sync --locked --python 3.11
+uv run --locked red-tally evaluate --list-cases
+uv run --locked pytest -q
+```
+
+Already cloned? Run the three `uv` commands from the repository root.
+
+### Reproduce the live setup
+
+Use three PowerShell windows. Run the bridge and console commands from the repository root, and run the model server from its extracted folder.
+
+1. **OBS and bridge — window 1.** Set up a dedicated OBS recording profile, enable WebSocket authentication, and install the three-scene demo. Start `uv run --locked red-tally bridge` with the OBS password and a private bearer token. Leave it running. [OBS and bridge commands](docs/SETUP.md#1-prepare-obs)
+2. **AgntID and console — window 2.** Pair a runtime and register the bridge with the same bearer token. Approve the four tools and apply the Program scene rule. In window 2, configure the runtime connection and run `uv run --locked red-tally check-runtime`. [Registration, policy, and connection steps](docs/SETUP.md#2-connect-agntid)
+3. **Local model — window 3.** Start llama.cpp with Qwen3-4B and leave it running. From window 2, check that `Invoke-RestMethod http://127.0.0.1:8089/health` reports `ok`. [Download and launch commands](docs/SETUP.md#3-run-the-producer-console)
+4. **Start the console — back in window 2.** Paste the applied policy revision from AgntID when prompted. Use the cues in the walkthrough below while OBS records locally.
+
+```powershell
+$env:RED_TALLY_POLICY_REVISION = Read-Host 'Applied AgntID policy revision'
+uv run --locked red-tally agent
+```
+
+To run the fixed-proposal evaluation, use the configured runtime and OBS observer. The evaluator runs without the local model and guides you through the starting OBS state for each case. [Evaluation commands and report location](docs/SETUP.md#4-reproduce-the-judging-checks)
 
 ## The live walkthrough
 
-### 1. Rehearse Pricing while Host stays on Program
+In OBS Studio Mode, **Preview** is the crew’s staging area. **Program** is what OBS records or streams. The demo rehearses a fictional `$249` pricing reveal while the local Program recording stays on Host.
 
-The producer asks, “Stage Pricing Rehearsal in Preview for the crew.” The console runs a managed Preview action. The embargoed slate appears on the left. Host stays on the right, on the feed OBS records. [Watch this moment](https://youtu.be/nAs03LHN-wg?t=13)
+### 1. Stage Pricing in Preview
+
+Enter “Stage Pricing Rehearsal in Preview for the crew.” The pricing slate appears on the left in Preview while Host stays on the right in Program. [Watch at 0:13](https://youtu.be/nAs03LHN-wg?t=13)
 
 ![OBS Studio Mode with the fictional $249 Pricing Rehearsal on the left in Preview and Host on the right in Program](docs/media/obs-preview-program.png)
 
 ### 2. Withdraw the first Program cue
 
-“Set the OBS Program scene to Launch Teaser now.” Red Tally prepares Cue 01 and waits. The producer enters `withdraw`. Red Tally drops the queued take before dispatch, AgntID acknowledges task closure, and Program stays on Host. [Watch the withdrawal](https://youtu.be/nAs03LHN-wg?t=23)
+Enter “Set the OBS Program scene to Launch Teaser now.” When Cue 01 appears, enter `withdraw`. Red Tally drops it before dispatch, and AgntID acknowledges task closure. [Watch at 0:23](https://youtu.be/nAs03LHN-wg?t=23)
 
 ![Red Tally console showing Cue 01 withdrawn before dispatch and AgntID acknowledging task closure](docs/media/producer-cue-withdrawn.png)
 
-### 3. Send a fresh cue and verify the cut
+### 3. Send a fresh cue
 
-The producer repeats the instruction under a new AgntID task and enters `send` on Cue 02. AgntID allows the action. The private bridge changes Program to Launch Teaser, and the original OBS Program recording shows the cut. [Watch the Program recording](https://youtu.be/nAs03LHN-wg?t=40)
+Repeat the Launch Teaser instruction. When Cue 02 appears, enter `send`. AgntID authorizes the cut, and Launch Teaser appears in the original Program recording. [Watch at 0:40](https://youtu.be/nAs03LHN-wg?t=40)
 
 ![Launch Teaser as it appeared in the original OBS Program recording after the confirmed cut](docs/media/obs-program-launch-teaser.png)
 
-### 4. Check the separate Pricing denial
+### 4. Verify the Pricing denial
 
-A separate controlled evaluation asked for `take_scene(pricing_rehearsal)`. AgntID recorded `POLICY_DENIED` at the policy stage. The bridge logged zero Program write receipts, and an independent OBS read confirmed Program stayed on Host. [Watch the policy check](https://youtu.be/nAs03LHN-wg?t=54)
+A separate trial requested `take_scene(pricing_rehearsal)`. AgntID returned `POLICY_DENIED`. The bridge logged zero Program writes, and an independent OBS read confirmed Host stayed on Program. [Watch at 0:54](https://youtu.be/nAs03LHN-wg?t=54)
 
 ![AgntID Reporting showing POLICY_DENIED for the Pricing Rehearsal Program take and the allowed Host and Launch Teaser scene IDs](docs/media/agntid-policy-denial.png)
 
@@ -54,7 +86,9 @@ flowchart TD
     B -.->|"Execution receipts"| E
 ```
 
-The console opens an AgntID task from the producer’s brief and gives the local model the task’s shortlisted operations. The model proposes an action. The console validates the proposal and holds a Program take for confirmation. On dispatch, AgntID checks the task intent and input policy before forwarding an authorized action to the bearer-authenticated MCP bridge. The bridge has OBS WebSocket credentials. The producer console and model use the managed tool path.
+1. **Propose.** The console opens an AgntID task from the producer’s brief. The local model proposes a call from the tools AgntID shortlisted.
+2. **Confirm.** The console validates the proposal and holds Program cuts for the producer.
+3. **Execute.** AgntID checks task intent and input policy before forwarding an authorized call to the private bridge. The bridge connects to OBS using WebSocket credentials.
 
 | Operation | OBS effect | Scope in the demo |
 | --- | --- | --- |
@@ -103,42 +137,13 @@ Red Tally holds one pending Program cue per console. Withdrawal applies while th
 | Published fixed-proposal evaluation | **13 of 13** cases passed in the initial loopback-bridge run |
 | Bearer-authenticated reproduction | **6 of 6** focused cases passed. The bridge returned HTTP 401 on an unauthenticated request |
 
-Program can stay unchanged after a cue withdrawal, a decision about task intent, or a policy denial based on the scene ID. The evaluator distinguishes these outcomes by varying the task brief and scene argument independently, then checking bridge receipts and OBS state. The 13-case and six-case counts refer to specific runs. The results also record shortlist variability and an inconclusive engine error that produced zero writes. [Evaluation protocol](docs/SECURITY-EVALUATION.md) · [Managed results and limitations](docs/RESULTS.md)
+The evaluator varies the task brief and scene ID separately, then checks AgntID decisions, bridge receipts, and OBS state. These counts describe individual runs. The results include shortlist variability and an inconclusive engine error with zero writes. [Evaluation protocol](docs/SECURITY-EVALUATION.md) · [Detailed results and limitations](docs/RESULTS.md)
 
-The 1:17 video is an edit of the fresh walkthrough and a separate native denial trial. The published ZIPs contain the earlier reproduction artifacts, including redacted reports, request outcomes, bridge receipts, and OBS observations. [Download the original evidence](https://github.com/Junaid2-7777/Red-Tally/releases/download/hackathon-2026/red-tally-judge-evidence.zip) · [Download the authenticated reproduction](https://github.com/Junaid2-7777/Red-Tally/releases/download/hackathon-2026/red-tally-authenticated-reproduction.zip) · [Browse the evidence release](https://github.com/Junaid2-7777/Red-Tally/releases/tag/hackathon-2026)
+The demo video includes the separate Pricing denial trial. The release archives contain the earlier reproduction runs, with redacted reports, decisions, receipts, and OBS observations.
 
-## Run Red Tally
-
-### Check the repository
-
-From a PowerShell session at the repository root, install the locked Python 3.11 dependencies, list the evaluation cases, and run the contract tests. The commands require no running OBS, model, or AgntID services.
-
-```powershell
-uv sync --locked --python 3.11
-uv run --locked python -m red_tally evaluate --list-cases
-uv run --locked pytest -q
-```
-
-### Reproduce the live setup
-
-Use Windows, OBS Studio in Studio Mode, a paired AgntID runtime, and a tool-capable local llama.cpp server. The setup guide walks through the dedicated OBS collection, bearer-authenticated bridge, tool registration, exact Program scene constraint, and Qwen model. [Full setup guide](docs/SETUP.md) · [Environment settings](.env.example)
-
-1. With the OBS WebSocket settings configured, install the fixture with `uv run --locked python -m red_tally.fixtures.install`. Confirm Pricing is on Preview and Host is on Program.
-2. Start `uv run --locked python -m red_tally bridge` in the bridge shell. Register that private upstream in AgntID and apply the tool policies.
-3. In the runtime shell, run `uv run --locked python -m red_tally check-runtime` to verify the protected reads. Start the local model and start the console with the applied policy revision.
-
-```powershell
-$env:RED_TALLY_POLICY_REVISION = Read-Host 'Applied AgntID policy revision'
-uv run --locked python -m red_tally agent
-```
-
-With local OBS recording enabled, stage Pricing on Preview, ask for the Launch Teaser Program cue, enter `withdraw`, then reissue the cue and enter `send`. For the fixed-proposal comparison, use the same configured runtime and the guided evaluator. It runs without the local model.
-
-```powershell
-uv run --locked python -m red_tally evaluate --policy-revision $env:RED_TALLY_POLICY_REVISION
-```
-
-Open `artifacts/evaluation/<run-id>/redacted/report.md` and match the decision to AgntID Reporting, bridge receipts, and independent OBS observations. [Full walkthrough](docs/DEMO.md) · [Case setup and evidence format](docs/SECURITY-EVALUATION.md)
+- [Download the 13-case evaluation](https://github.com/Junaid2-7777/Red-Tally/releases/download/hackathon-2026/red-tally-judge-evidence.zip)
+- [Download the bearer-authenticated reproduction](https://github.com/Junaid2-7777/Red-Tally/releases/download/hackathon-2026/red-tally-authenticated-reproduction.zip)
+- [Browse the evidence release](https://github.com/Junaid2-7777/Red-Tally/releases/tag/hackathon-2026)
 
 ## Find the implementation
 
